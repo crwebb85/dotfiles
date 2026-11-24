@@ -184,6 +184,15 @@ local function test_paths(paths, opts)
     end
 end
 
+---@param str string
+---@return integer?
+local function to_strict_int(str)
+    if type(str) == 'string' and str:match('^[+-]?%d+$') then
+        return tonumber(str) --[[@as integer]]
+    end
+    return nil
+end
+
 ---Find the test files in the test directory
 ---@param directory string the directory to search for the test files
 ---@return string[]
@@ -213,7 +222,9 @@ local function find_files_to_run(directory)
 
     ---@type string[]
     local paths = {}
-    for _, path in ipairs(finder:sync(vim.env.BUSTED_TEST_TIMEOUT) or {}) do
+    local timeout = vim.env.BUSTED_TEST_TIMEOUT
+    if type(timeout) == 'string' then timeout = to_strict_int(timeout) end
+    for _, path in ipairs(finder:sync(timeout) or {}) do
         local normalized_path =
             vim.fs.normalize(vim.fs.joinpath(normalized_dir, path))
         table.insert(paths, normalized_path)
