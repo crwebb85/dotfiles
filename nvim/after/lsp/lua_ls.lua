@@ -1,5 +1,10 @@
 local data_dir = require('myconfig.utils.path').get_nvim_data_dir()
 local data_site_dir = vim.fs.joinpath(data_dir, 'site')
+local lib_nvim_path = vim.fs.joinpath(
+    vim.fs.dirname(vim.fs.dirname(vim.v.progpath)),
+    'lib',
+    'nvim'
+)
 
 ---Checks if the path is a loaded plugin path
 ---@param plugin_path string
@@ -87,14 +92,7 @@ local neovim_lua_search_base_names_set =
         -- "tutor",
     })
 
-local lib_nvim_path = vim.fs.joinpath(
-    vim.fs.dirname(vim.fs.dirname(vim.v.progpath)),
-    'lib',
-    'nvim'
-)
-local function get_runtime_path_workspace_libraries_for_myconfig(
-    expand_workspace
-)
+local function get_runtime_path_workspace_libraries_for_myconfig()
     local expanded_runtime_paths = {}
     local base_runtime_paths = vim.api.nvim_get_runtime_file('', true)
     for _, path in ipairs(base_runtime_paths) do
@@ -109,10 +107,7 @@ local function get_runtime_path_workspace_libraries_for_myconfig(
             --that cleanup is for another day xD!
         elseif path == lib_nvim_path then
             --skip the path "<neovim program dir>/lib/nvim" because it only has some parser dlls in it
-        elseif
-            expand_workspace and is_base_plugin_path(path)
-            or is_base_dev_plugin_path(path)
-        then
+        elseif is_base_plugin_path(path) or is_base_dev_plugin_path(path) then
             local child_paths =
                 vim.fn.glob(vim.fs.joinpath(path, '/*'), false, true)
             for _, child_path in ipairs(child_paths) do
@@ -128,51 +123,7 @@ local function get_runtime_path_workspace_libraries_for_myconfig(
     return expanded_runtime_paths
 end
 
---- If workspaces libraries are not expanded to have paths like
---- `<plugin_path>/lua` but just use the base `<plugin_path> then we want to
---- construct the ignore dir list to ignore all of the plugin paths and whitelist
---- the paths we want. For example:
---- ```
---- 'C:/Users/user/AppData/Local/nvim-data/site/pack/core/opt/tokyonight.nvim',
---- '!C:/Users/user/AppData/Local/nvim-data/site/pack/core/opt/tokyonight.nvim/lua',
---- '!C:/Users/user/AppData/Local/nvim-data/site/pack/core/opt/tokyonight.nvim/plugin',
---- '!C:/Users/user/AppData/Local/nvim-data/site/pack/core/opt/tokyonight.nvim/lua/*',
---- '!C:/Users/user/AppData/Local/nvim-data/site/pack/core/opt/tokyonight.nvim/plugin/*',
---- ```
----@param expand_workspace any
----@return table
-local function get_workspace_ignore_dir_for_myconfig(expand_workspace)
-    local ignore_globs = {
-        -- the folder diffview-plus.nvim/lua/diffview/tests
-        -- causes a lot of problems for me because it monkey patches
-        -- functions like vim.api.nvim_win_get_cursor screwing up type inference
-        -- Note: ignoreDir does not accept absolute paths and is very temperamental
-        'diffview/tests/**',
-    }
-    if not expand_workspace then
-        local base_runtime_paths = vim.api.nvim_get_runtime_file('', true)
-        for _, path in ipairs(base_runtime_paths) do
-            if is_base_plugin_path(path) or is_base_dev_plugin_path(path) then
-                local child_paths =
-                    vim.fn.glob(vim.fs.joinpath(path, '/*'), false, true)
-
-                table.insert(ignore_globs, path)
-                for _, child_path in ipairs(child_paths) do
-                    local child_file_name = vim.fs.basename(child_path)
-                    if
-                        neovim_lua_search_base_names_set[child_file_name] ~= nil
-                    then
-                        table.insert(ignore_globs, '!' .. child_path) -- unignore the folder
-                        table.insert(ignore_globs, '!' .. child_path .. '/*') -- unignore contents of the folder
-                    end
-                end
-            end
-        end
-    end
-    return ignore_globs
-end
-
-local function get_runtime_path_workspace_libraries_for_plugins(expand)
+local function get_runtime_path_workspace_libraries_for_plugins()
     --TODO we really only need to include plugins if they are dependencies
     --of the plugin we are working on. Not sure the best way to handle
     --this.
@@ -180,14 +131,7 @@ local function get_runtime_path_workspace_libraries_for_plugins(expand)
     -- We should include the nvim lua runtime
     -- We should include dependency plugins
     -- We should not include the plugin or other versions of it if the version running is different
-    return get_runtime_path_workspace_libraries_for_myconfig(expand)
-end
-
-local function get_workspace_ignore_dir_for_plugins(expand)
-    --TODO we really only need to include plugins if they are dependencies
-    --of the plugin we are working on. Not sure the best way to handle
-    --this.
-    return get_workspace_ignore_dir_for_myconfig(expand)
+    return get_runtime_path_workspace_libraries_for_myconfig()
 end
 
 vim.api.nvim_create_autocmd('LspAttach', {
@@ -223,15 +167,16 @@ vim.api.nvim_create_autocmd('LspAttach', {
                 },
                 workspace = {
                     checkThirdParty = false,
+                    ignoreDir = {
+                        -- the folder diffview-plus.nvim/lua/diffview/tests
+                        -- causes a lot of problems for me because it monkey patches
+                        -- functions like vim.api.nvim_win_get_cursor screwing up type inference
+                        -- Note: ignoreDir does not accept absolute paths and is very temperamental
+                        'diffview/tests/**',
+                    },
                 },
             },
         }
-
-        -- I want to be able to toggle leaving the paths expand or not
-        -- so that I can easily test which way of configuring the workspace
-        -- has the least issues
-        -- Note: expand_workspace = true seems to be significantly faster
-        local expand_workspace = true
 
         if client.root_dir == vim.fn.stdpath('config') then
             additional_config_settings = vim.tbl_deep_extend(
@@ -241,12 +186,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
                 {
                     Lua = {
                         workspace = {
-                            library = get_runtime_path_workspace_libraries_for_myconfig(
-                                expand_workspace
-                            ),
-                            ignoreDir = get_workspace_ignore_dir_for_myconfig(
-                                expand_workspace
-                            ),
+                            library = get_runtime_path_workspace_libraries_for_myconfig(),
                         },
                     },
                 }
@@ -275,12 +215,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
                 {
                     Lua = {
                         workspace = {
-                            library = get_runtime_path_workspace_libraries_for_plugins(
-                                expand_workspace
-                            ),
-                            ignoreDir = get_workspace_ignore_dir_for_plugins(
-                                expand_workspace
-                            ),
+                            library = get_runtime_path_workspace_libraries_for_plugins(),
                         },
                     },
                 }
