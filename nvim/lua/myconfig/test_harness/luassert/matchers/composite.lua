@@ -1,9 +1,10 @@
+---@diagnostic disable: unused-local
 local assert = require('myconfig.test_harness.luassert.assert')
 local match = require('myconfig.test_harness.luassert.match')
 local s = require('myconfig.test_harness.say')
 
 local function none(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,
@@ -30,7 +31,7 @@ local function none(state, arguments, level)
 end
 
 local function any(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,
@@ -57,7 +58,7 @@ local function any(state, arguments, level)
 end
 
 local function all(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,

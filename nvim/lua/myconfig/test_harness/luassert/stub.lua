@@ -31,7 +31,7 @@ function stub.new(object, key, ...)
         and util.callable(return_values[1])
         and return_values[1]
     )
-    local defaultfunc = fn or function() return unpack(return_values) end
+    local defaultfunc = fn or function(_) return unpack(return_values) end
     local oncalls = {}
     local callbacks = {}
     local stubfunc = function(...)
@@ -99,7 +99,7 @@ end
 assert:register('modifier', 'stub', set_stub)
 
 return setmetatable(stub, {
-    __call = function(self, ...)
+    __call = function(_, ...)
         -- stub originally was a function only. Now that it is a module table
         -- the __call method is required for backward compatibility
         return stub.new(...)

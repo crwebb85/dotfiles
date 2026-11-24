@@ -1001,7 +1001,7 @@ function M.setup_mini_pick()
                     local buffer_items = require('mini.pick').get_picker_items()
                     local match =
                         require('mini.pick').get_picker_matches().current
-                    if match and match.bufnr then
+                    if buffer_items ~= nil and match and match.bufnr then
                         --Using my bufdelete (modified version of famiu/bufdelete.nvim)
                         --will preserve window layout and give me a prompt to save buffers
                         local bufnrs_deleted_map =
@@ -1878,7 +1878,7 @@ function M.setup_coerce()
     })
 end
 function M.setup_neotest()
-    --- @type neotest_vstest.Config
+    ---@type neotest-vstest.Config
     vim.g.neotest_vstest = {
         -- Path to dotnet sdk path.
         -- Used in cases where the sdk path cannot be auto discovered.
@@ -2475,10 +2475,9 @@ end
 
 function M.setup_luasnip()
     require('luasnip').config.setup({})
-    vim.tbl_map(
-        function(type) require('luasnip.loaders.from_' .. type).lazy_load() end,
-        { 'vscode', 'snipmate', 'lua' }
-    )
+    require('luasnip.loaders.from_vscode').lazy_load()
+    require('luasnip.loaders.from_snipmate').lazy_load()
+    require('luasnip.loaders.from_lua').lazy_load()
     local config_path = vim.fn.stdpath('config')
     if config_path ~= nil and type(config_path) == 'string' then
         local luasnip_path = vim.fs.joinpath(config_path, 'LuaSnip/')

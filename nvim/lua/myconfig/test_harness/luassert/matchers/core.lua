@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 -- module will return the list of matchers, and registers matchers with the main assert engine
 
 -- matchers take 1 parameters;
@@ -33,7 +34,7 @@ local function unique(state, arguments, level)
 end
 
 local function near(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 1,
@@ -71,7 +72,7 @@ local function near(state, arguments, level)
 end
 
 local function matches(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,
@@ -115,7 +116,7 @@ local function matches(state, arguments, level)
 end
 
 local function equals(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,
@@ -126,7 +127,7 @@ local function equals(state, arguments, level)
 end
 
 local function same(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 0,
@@ -143,7 +144,7 @@ local function same(state, arguments, level)
 end
 
 local function ref(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     local argtype = type(arguments[1])
     local isobject = (

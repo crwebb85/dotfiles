@@ -14,7 +14,7 @@
 ---@field buffer_manager TerminalBufferManager
 ---@field key TerminalKey
 ---@field private augroup integer for terminal autocmds that need to be cleaned up on terminal destruction
----@field private esc_timer? uv_timer_t
+---@field private esc_timer? uv.uv_timer_t
 local TerminalManager = setmetatable({}, {})
 TerminalManager.__index = TerminalManager
 

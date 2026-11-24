@@ -419,6 +419,7 @@ function M.parse_list_entries(opts)
             lines = lines,
             efm = opts.efm,
         }).items
+        if items == nil then items = {} end
         return items, lines
     end
 end
@@ -583,6 +584,6 @@ function M.close_list_window(opts)
     end
 end
 
-function M.toggle_list_window(opts) error('not yet implemented') end
+function M.toggle_list_window(_) error('not yet implemented') end
 
 return M

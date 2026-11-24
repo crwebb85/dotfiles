@@ -12,25 +12,25 @@ local s = {
     _DESCRIPTION = 'A simple string key/value store for i18n or any other case where you want namespaced strings.',
     _VERSION = 'Say 1.2',
 
-    set_namespace = function(self, namespace)
+    set_namespace = function(_, namespace)
         current_namespace = namespace
         if not registry[current_namespace] then
             registry[current_namespace] = {}
         end
     end,
 
-    set_fallback = function(self, namespace)
+    set_fallback = function(_, namespace)
         fallback_namespace = namespace
         if not registry[fallback_namespace] then
             registry[fallback_namespace] = {}
         end
     end,
 
-    set = function(self, key, value) registry[current_namespace][key] = value end,
+    set = function(_, key, value) registry[current_namespace][key] = value end,
 }
 
 local __meta = {
-    __call = function(self, key, vars)
+    __call = function(_, key, vars)
         vars = vars or {}
 
         local str = registry[current_namespace][key]
@@ -40,14 +40,14 @@ local __meta = {
         str = tostring(str)
         local strings = {}
 
-        for i, v in ipairs(vars) do
+        for _, v in ipairs(vars) do
             table.insert(strings, tostring(v))
         end
 
         return #strings > 0 and str:format(unpack(strings)) or str
     end,
 
-    __index = function(self, key) return registry[key] end,
+    __index = function(_, key) return registry[key] end,
 }
 
 s:set_fallback('en')

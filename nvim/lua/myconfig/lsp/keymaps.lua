@@ -1,8 +1,8 @@
-M = {}
+local M = {}
 
 ---Based on nvim runtime files
 ---Handle what to do if LSP returns a list of locations
----@param opts vim.lsp.LocationOpts.OnList
+---@param opts vim.fn.setqflist.what
 local function on_list_filter_dups(opts)
     local bufnr = vim.api.nvim_get_current_buf()
     local win = vim.api.nvim_get_current_win()
@@ -10,12 +10,13 @@ local function on_list_filter_dups(opts)
     from[1] = bufnr
     local tagname = vim.fn.expand('<cword>')
     local all_items = opts.items
+    if all_items == nil then all_items = {} end
     local title = opts.title
     local reuse_win = false -- Not sure if I want true or false
 
     local seen = {}
     local filtered_items = {}
-    for i, item in ipairs(all_items) do
+    for _, item in ipairs(all_items) do
         local key = vim.inspect({
             col = item.col,
             end_col = item.end_col,
@@ -24,11 +25,8 @@ local function on_list_filter_dups(opts)
             lnum = item.lnum,
         })
         if not seen[key] then
-            -- vim.print(string.format('new: %s', i))
             seen[key] = true
             table.insert(filtered_items, item)
-            -- else
-            --     vim.print(string.format('old: %s', i))
         end
     end
 
@@ -53,6 +51,7 @@ local function on_list_filter_dups(opts)
         vim._with({ win = w }, function()
             -- Open folds under the cursor
             vim.cmd('normal! zv')
+            return nil
         end)
         return
     end

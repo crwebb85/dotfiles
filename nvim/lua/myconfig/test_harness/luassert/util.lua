@@ -77,7 +77,7 @@ function util.deepcopy(t, deepmt, cache)
     local copy = {}
 
     -- handle recursive tables
-    local cache = cache or {}
+    cache = cache or {}
     if cache[t] then return cache[t] end
     cache[t] = copy
 
@@ -287,7 +287,7 @@ end
 -- @param level the level to use as the caller's source file
 -- @return number, the level of which to report an error
 function util.errorlevel(level)
-    local level = (level or 1) + 1 -- add one to get level of the caller
+    level = (level or 1) + 1 -- add one to get level of the caller
     local info = debug.getinfo(level)
     local source = (info or {}).source
     local file = source
