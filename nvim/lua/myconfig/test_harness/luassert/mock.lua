@@ -47,7 +47,7 @@ mock = {
 }
 
 return setmetatable(mock, {
-    __call = function(self, ...)
+    __call = function(_, ...)
         -- mock originally was a function only. Now that it is a module table
         -- the __call method is required for backward compatibility
         return mock.new(...)

@@ -9,7 +9,7 @@ local M = {}
 ---@field mark_id? integer
 ---@field mark_text? string
 ---@field cur_index? integer index of current location
----@field get_locations_callback fun(on_list_callback: fun(opts: vim.lsp.LocationOpts.OnList))
+---@field get_locations_callback fun(on_list_callback: fun(opts: vim.fn.setqflist.what))
 local MyLspLocationsNavigator = setmetatable({}, {})
 MyLspLocationsNavigator.__index = MyLspLocationsNavigator
 
@@ -194,6 +194,7 @@ function MyLspLocationsNavigator:jump(direction)
             --in a macro (would need to handle weird situations like mix matching
             --references and declarations or references to a different cword)
             self.get_locations_callback(on_list)
+            return nil
         end)
     else
         local on_list = self:create_on_list(direction)
@@ -202,7 +203,7 @@ function MyLspLocationsNavigator:jump(direction)
 end
 
 ---Initializes the navigator by reseting the mark and changing the callback get_locations_callback
----@param get_locations_callback fun(on_list_callback: fun(opts: vim.lsp.LocationOpts.OnList))
+---@param get_locations_callback fun(on_list_callback: fun(opts: vim.fn.setqflist.what))
 function MyLspLocationsNavigator:init(get_locations_callback)
     self:reset()
     self.get_locations_callback = get_locations_callback
@@ -235,7 +236,7 @@ function MyLspLocationsNavigator:create_on_list(direction)
 
     ---Based on nvim runtime files
     ---Handle what to do if LSP returns a list of locations
-    ---@param opts vim.lsp.LocationOpts.OnList
+    ---@param opts vim.fn.setqflist.what
     return function(opts)
         if not opts or not opts.items or #opts.items == 0 then
             vim.notify('No references found', vim.log.levels.WARN)
@@ -255,6 +256,7 @@ function MyLspLocationsNavigator:create_on_list(direction)
         local tagname = vim.fn.expand('<cword>')
 
         local all_items = opts.items
+        if all_items == nil then all_items = {} end
 
         -- Filter out duplicates if we have multiple LSPs attached to the buffer
         -- that support the given lsp method
@@ -358,6 +360,7 @@ function MyLspLocationsNavigator:create_on_list(direction)
         vim._with({ win = win }, function()
             -- Open folds under the cursor
             vim.cmd('normal! zv')
+            return nil
         end)
     end
 end
@@ -373,7 +376,7 @@ function M.create_lsp_locations_navigator(opts)
     return lsp_locations_navigator
 end
 
----@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 M.references = function(on_list_callback)
     if vim.fn.reg_executing() ~= '' or vim.fn.reg_recording() ~= '' then
         require('mark-code-action.locations').list_references({
@@ -388,7 +391,7 @@ end
 
 -- ---An implementation that sends empty locations lists to the on_list_callback
 -- ---since vim.lsp.buf.references doesn't
--- ---@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+-- ---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 -- M.references = function(on_list_callback)
 --     local bufnr = vim.api.nvim_get_current_buf()
 --     local win = vim.api.nvim_get_current_win()
@@ -430,7 +433,7 @@ end
 -- end
 
 --gd
----@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 M.definition = function(on_list_callback)
     vim.lsp.buf.definition({
         on_list = on_list_callback,
@@ -438,7 +441,7 @@ M.definition = function(on_list_callback)
 end
 
 ---gD
----@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 M.declaration = function(on_list_callback)
     vim.lsp.buf.declaration({
         on_list = on_list_callback,
@@ -446,7 +449,7 @@ M.declaration = function(on_list_callback)
 end
 
 ---gi
----@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 M.implementation = function(on_list_callback)
     vim.lsp.buf.implementation({
         on_list = on_list_callback,
@@ -454,7 +457,7 @@ M.implementation = function(on_list_callback)
 end
 
 ---go
----@param on_list_callback fun(opts: vim.lsp.LocationOpts.OnList)
+---@param on_list_callback fun(opts: vim.fn.setqflist.what)
 M.type_definition = function(on_list_callback)
     vim.lsp.buf.type_definition({
         on_list = on_list_callback,

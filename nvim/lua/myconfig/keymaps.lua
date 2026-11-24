@@ -84,6 +84,11 @@ end
 ---@type integer?
 local scratch_bufnr = nil
 
+---
+---@return integer bufnr
+---@return string? filename
+---@return integer? lnum
+---@return integer? col
 local function get_gf_location()
     --determine gF position
     -- 1. get current cursor and bufnr

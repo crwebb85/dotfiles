@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 -- module will not return anything, only register assertions with the main assert engine
 
 -- assertions take 2 parameters;
@@ -45,7 +46,7 @@ local function unique(state, arguments, level)
 end
 
 local function near(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 2,
@@ -90,7 +91,7 @@ local function near(state, arguments, level)
 end
 
 local function matches(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 1,
@@ -158,7 +159,7 @@ local function matches(state, arguments, level)
 end
 
 local function equals(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 1,
@@ -173,7 +174,7 @@ local function equals(state, arguments, level)
 end
 
 local function same(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local argcnt = arguments.n
     assert(
         argcnt > 1,
@@ -220,7 +221,7 @@ local function falsy(state, arguments, level)
 end
 
 local function has_error(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local retargs = util.shallowcopy(arguments)
     local func = arguments[1]
     local err_expected = arguments[2]
@@ -267,7 +268,7 @@ local function has_error(state, arguments, level)
 end
 
 local function error_matches(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local retargs = util.shallowcopy(arguments)
     local argcnt = arguments.n
     local func = arguments[1]

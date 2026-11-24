@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 -- module will return spy table, and register its assertions with the main assert engine
 local assert = require('myconfig.test_harness.luassert.assert')
 local util = require('myconfig.test_harness.luassert.util')
@@ -54,7 +55,7 @@ spy = {
 
             called = function(self, times, compare)
                 if times or compare then
-                    local compare = compare
+                    compare = compare
                         or function(count, expected) return count == expected end
                     return compare(#self.calls, times), #self.calls
                 end
@@ -112,7 +113,7 @@ local function set_spy(state, arguments, level)
 end
 
 local function returned_with(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local payload = rawget(state, 'payload')
     if payload and payload.returned_with then
         local assertion_holds, matching_or_last_returnvallist =
@@ -128,7 +129,7 @@ local function returned_with(state, arguments, level)
 end
 
 local function called_with(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local payload = rawget(state, 'payload')
     if payload and payload.called_with then
         local assertion_holds, matching_or_last_arglist =
@@ -144,7 +145,7 @@ local function called_with(state, arguments, level)
 end
 
 local function called(state, arguments, level, compare)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     local num_times = arguments[1]
     if not num_times and not state.mod then
         state.mod = true
@@ -170,7 +171,7 @@ local function called(state, arguments, level, compare)
 end
 
 local function called_at_least(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     return called(
         state,
         arguments,
@@ -180,7 +181,7 @@ local function called_at_least(state, arguments, level)
 end
 
 local function called_at_most(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     return called(
         state,
         arguments,
@@ -190,7 +191,7 @@ local function called_at_most(state, arguments, level)
 end
 
 local function called_more_than(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     return called(
         state,
         arguments,
@@ -200,7 +201,7 @@ local function called_more_than(state, arguments, level)
 end
 
 local function called_less_than(state, arguments, level)
-    local level = (level or 1) + 1
+    level = (level or 1) + 1
     return called(
         state,
         arguments,

@@ -15,7 +15,7 @@ do
     colors = setmetatable({
         none = function(c) return c end,
     }, {
-        __index = function(self, key)
+        __index = function(_, key)
             return function(c)
                 for token in key:gmatch('[^%.]+') do
                     c = term.colors[token](c)

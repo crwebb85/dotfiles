@@ -1,3 +1,5 @@
+---@diagnostic disable: unused-local
+
 local s = require('myconfig.test_harness.say')
 local astate = require('myconfig.test_harness.luassert.state')
 local util = require('myconfig.test_harness.luassert.util')
