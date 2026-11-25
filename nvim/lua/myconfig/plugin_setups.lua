@@ -628,6 +628,7 @@ function M.setup_diffview()
     vim.keymap.set({ 'n' }, '<leader>gd', function()
         local diffview = nil
         for _, view in ipairs(require('diffview.lib').views) do
+            ---@diagnostic disable-next-line: invisible
             if view.class.__name == 'DiffView' then
                 diffview = view
                 break
@@ -1921,9 +1922,21 @@ function M.setup_neotest()
         -- Note: it does not add them to the Neotest user command
         -- but monkey patching could be used to replace some sub-commands
         consumers = {
-            myoutput = require('neotest.consumers.myoutput'),
-            myoutput_panel = require('neotest.consumers.myoutput_panel'),
-            myquickfix = require('neotest.consumers.myquickfix'),
+            ---@param client neotest.Client
+            ---@return table
+            myoutput = function(client)
+                return require('neotest.consumers.myoutput')(client)
+            end,
+            ---@param client neotest.Client
+            ---@return table
+            myoutput_panel = function(client)
+                return require('neotest.consumers.myoutput_panel')(client)
+            end,
+            ---@param client neotest.Client
+            ---@return table
+            myquickfix = function(client)
+                return require('neotest.consumers.myquickfix')(client)
+            end,
         },
         custom_consumer_config = {
             myquickfix = {
@@ -2041,6 +2054,7 @@ function M.setup_neotest()
     vim.keymap.set(
         { 'n' },
         '<leader>tp',
+        ---@diagnostic disable-next-line: undefined-field
         function() require('neotest').myoutput_panel.toggle() end,
         {
             desc = 'Neotest: toggle output-panel',
@@ -2049,6 +2063,7 @@ function M.setup_neotest()
     vim.keymap.set(
         { 'n' },
         '<leader>to',
+        ---@diagnostic disable-next-line: undefined-field
         function() require('neotest').myoutput.open() end,
         {
             desc = 'Neotest: toggle output floating window',

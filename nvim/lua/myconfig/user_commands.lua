@@ -1647,15 +1647,14 @@ end, {
 
 vim.api.nvim_create_user_command('WatchRun', function()
     local overseer = require('overseer')
-    overseer.run_template({ name = 'run script' }, function(task)
+    overseer.run_task({ name = 'run script', autostart = false }, function(task)
         if task then
             task:add_component({
                 'restart_on_save',
                 paths = { vim.fn.expand('%:p') },
             })
-            local main_win = vim.api.nvim_get_current_win()
-            overseer.run_action(task, 'open vsplit')
-            vim.api.nvim_set_current_win(main_win)
+            task:start()
+            task:open_output('vertical')
         else
             vim.notify(
                 'WatchRun not supported for filetype ' .. vim.bo.filetype,
@@ -1734,11 +1733,12 @@ vim.api.nvim_create_user_command('Stacktrace', function(params)
         local items = vim.fn.getqflist({
             lines = lines,
         }).items
+
         -- Use :Stacktrace! to not filter out invalid lines
         if not params.bang then
             items = vim.tbl_filter(
                 function(item) return item.valid == 1 end,
-                items
+                items or {}
             )
         end
         vim.fn.setqflist({}, ' ', {

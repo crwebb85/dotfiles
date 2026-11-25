@@ -6,7 +6,7 @@ return {
         if vim.bo.filetype == 'go' then
             cmd = { 'go', 'run', file }
         elseif vim.bo.filetype == 'python' then
-            --TODO integrate with venv-selector to use the currect virtual environment
+            --TODO integrate with venv-selector to use the correct virtual environment
             cmd = { 'python', file }
         elseif vim.bo.filetype == 'sh' then
             cmd = { file }

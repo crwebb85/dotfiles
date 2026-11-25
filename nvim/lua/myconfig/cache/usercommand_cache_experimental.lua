@@ -222,10 +222,15 @@ local function parse_command(CmdLine, CursorPos)
     local cursor_next_arg_index
     for i, arg in ipairs(args) do
         -- if current_arg_index == nil then
+        if type(arg) ~= 'string' then
+            error(
+                'args used to be just strings now they can be numbers and bools TODO figure out what that means for this function'
+            )
+        end
         local next_arg_start_pos, next_arg_end_pos =
             string.find(CmdLine, vim.fn.fnameescape(arg), arg_search_pos)
         if next_arg_end_pos > CursorPos then
-            -- we the cursor is in between two arguments rather than on on
+            --the cursor is in between two arguments rather than on one
             if i - 1 > 0 then
                 cursor_prev_arg_index = i - 1
                 cursor_prev_arg = args[i - 1]

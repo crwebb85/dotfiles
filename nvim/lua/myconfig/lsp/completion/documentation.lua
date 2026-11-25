@@ -1,7 +1,19 @@
 local M = {}
 
+local function is_string_list(t)
+    return vim.islist(t)
+        and vim.iter(t):all(function(v) return type(v) == 'string' end)
+end
+
 function M.is_documentation_disabled()
     local options = vim.opt.completeopt:get()
+    vim.validate('vim.opt.completeopt', options, is_string_list, 'string[]')
+    if type(options) ~= 'table' then
+        --This if statement shouldn't be hit because the validate
+        --function should already have errored. This is just to make
+        --the lsp's type checking happy
+        error('invalid options type')
+    end
     for _, option in ipairs(options) do
         if option == 'popup' then return false end
         if option == 'preview' then return false end
@@ -10,17 +22,24 @@ function M.is_documentation_disabled()
 end
 
 local function get_preview_type()
-    local type = nil
+    local preview_type = nil
     local options = vim.opt.completeopt:get()
+    vim.validate('vim.opt.completeopt', options, is_string_list, 'string[]')
+    if type(options) ~= 'table' then
+        --This if statement shouldn't be hit because the validate
+        --function should already have errored. This is just to make
+        --the lsp's type checking happy
+        error('invalid options type')
+    end
     for _, option in ipairs(options) do
         if option == 'popup' then
             -- we return early for the popup option but not the 'preview' option
             -- because the popup option takes priority if both are in the list
             return 'popup'
         end
-        if option == 'preview' then type = 'preview' end
+        if option == 'preview' then preview_type = 'preview' end
     end
-    return type
+    return preview_type
 end
 
 ---@class PreviewCompleteInfo

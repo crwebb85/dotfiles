@@ -1,4 +1,3 @@
-local default_select = vim.ui.select
 local default_open = vim.ui.open
 local default_fs_root = vim.fs.root
 
@@ -31,8 +30,6 @@ local M = {}
 ---
 ---@return vim.SystemObj|nil # Command object, or nil if not found.
 ---@return nil|string # Error message on failure, or nil on success.
----
----@see |vim.system()|
 function M.open(path, opt)
     local is_dir = require('myconfig.utils.path').is_directory(path)
     if vim.fn.executable('explorer') == 1 and is_dir then

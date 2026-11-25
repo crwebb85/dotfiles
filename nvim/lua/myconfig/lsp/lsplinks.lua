@@ -79,13 +79,32 @@ function M.display()
     end
 end
 
--- If I ever modify the code to enable/disable I will probably also
--- need to close the timer or I may have a memory leak.
+---@type uv.uv_timer_t?
 local refresh_timer
+
+---@type fun() | nil
 local throttled_refresh_lsplink
+
 local is_autocmds_setup = false
-function M.enable()
-    if is_autocmds_setup then return end
+
+---Is the lsp links enabled
+---@return boolean
+function M.is_enabled() return is_autocmds_setup end
+
+---Enables or disables the lsp links
+---@param enable boolean?
+function M.enable(enable)
+    if enable == nil then enable = true end
+    if enable then
+        is_autocmds_setup = false
+        --clear augroup
+        vim.api.nvim_create_augroup('myconfig.lsplinks', { clear = true })
+        if refresh_timer ~= nil then refresh_timer:close() end
+        throttled_refresh_lsplink = nil
+        refresh_timer = nil
+        --TODO clear old links
+        return
+    end
     is_autocmds_setup = true
 
     if throttled_refresh_lsplink == nil then
@@ -96,7 +115,10 @@ function M.enable()
     vim.api.nvim_create_autocmd(
         { 'InsertLeave', 'BufEnter', 'CursorHold', 'LspAttach' },
         {
-            group = vim.api.nvim_create_augroup('lsplinks', { clear = true }),
+            group = vim.api.nvim_create_augroup(
+                'myconfig.lsplinks',
+                { clear = true }
+            ),
             callback = throttled_refresh_lsplink,
         }
     )

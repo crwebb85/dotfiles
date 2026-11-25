@@ -127,141 +127,141 @@ local function get_gf_location()
         scratch_bufnr = vim.api.nvim_create_buf(false, true)
     end
 
-    local gf_bufnr, gf_filename, gf_line, gf_col = vim._with(
-        { buf = scratch_bufnr },
-        function()
-            -- 2. do gF
-            vim.api.nvim_buf_set_lines(scratch_bufnr, 0, 0, false, { lines[1] })
+    local gf_info = vim._with({ buf = scratch_bufnr }, function()
+        -- 2. do gF
+        vim.api.nvim_buf_set_lines(scratch_bufnr, 0, 0, false, { lines[1] })
+        vim.api.nvim_win_set_cursor(0, { 1, cursor[2] })
+        ---@diagnostic disable-next-line: unused-local
+        local cfile_filename, cfile_start_index, cfile_end_index = get_cfile()
+
+        local ok, err = pcall(vim.cmd.normal, { 'gF', bang = true })
+        if not ok and err and err:find('E447') then
+            -- 3.a if error is E447 and there are lines following current line then do "%join!
+            local joined_lines = table.concat(lines, '')
+            vim.api.nvim_buf_set_lines(
+                scratch_bufnr,
+                0,
+                0,
+                false,
+                { joined_lines }
+            )
             vim.api.nvim_win_set_cursor(0, { 1, cursor[2] })
             ---@diagnostic disable-next-line: unused-local
-            local cfile_filename, cfile_start_index, cfile_end_index =
-                get_cfile()
+            cfile_filename, cfile_start_index, cfile_end_index = get_cfile()
 
-            local ok, err = pcall(vim.cmd.normal, { 'gF', bang = true })
-            if not ok and err and err:find('E447') then
-                -- 3.a if error is E447 and there are lines following current line then do "%join!
-                local joined_lines = table.concat(lines, '')
-                vim.api.nvim_buf_set_lines(
-                    scratch_bufnr,
-                    0,
-                    0,
-                    false,
-                    { joined_lines }
-                )
-                vim.api.nvim_win_set_cursor(0, { 1, cursor[2] })
-                ---@diagnostic disable-next-line: unused-local
-                cfile_filename, cfile_start_index, cfile_end_index = get_cfile()
-
-                local ok2, err2 = pcall(vim.cmd.normal, { 'gF', bang = true })
-                if not ok2 and err2 ~= nil then error(err2) end
-            elseif not ok then
-                -- 3. if error is not E447 then throw
-                error(err or 'something went wrong')
-            end
-
-            -- We should now be at the new location if it didn't error but we will assert that just in case
-            local new_bufnr = vim.api.nvim_get_current_buf()
-            assert(scratch_bufnr ~= new_bufnr)
-            -- 4. get current line number and filename
-            local new_lnum_on_first_gf = vim.fn.line('.')
-            local new_filename_on_first_gf =
-                vim.api.nvim_buf_get_name(new_bufnr)
-
-            local new_cursor_on_first_gf = vim.api.nvim_win_get_cursor(0)
-            assert(new_cursor_on_first_gf[1] > 0)
-
-            -- 5. move cursor up, or down based on where there are available lines (note gF does not change the column)
-            local new_bufnr_lines =
-                vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)
-            if new_cursor_on_first_gf[1] == 1 and #new_bufnr_lines == 2 then
-                vim.api.nvim_win_set_cursor(
-                    0,
-                    { new_cursor_on_first_gf[1] + 1, new_cursor_on_first_gf[2] }
-                )
-            elseif new_cursor_on_first_gf[1] ~= 1 then
-                vim.api.nvim_win_set_cursor(
-                    0,
-                    { new_cursor_on_first_gf[1] - 1, new_cursor_on_first_gf[2] }
-                )
-            end
-
-            -- 6. go back cursor and bufnr in step 1
-            vim.api.nvim_set_current_buf(bufnr)
-            vim.api.nvim_win_set_cursor(0, cursor)
-
-            -- 7. do gF
-            vim.cmd.normal({ 'gF', bang = true })
-
-            -- 8. get current line number and filename
-            local new_lnum_on_second_gf = vim.fn.line('.')
-            local new_filename_on_second_gf =
-                vim.api.nvim_buf_get_name(new_bufnr)
-            ---@diagnostic disable-next-line: unused-local
-            local new_cursor_on_second_gf = vim.api.nvim_win_get_cursor(0)
-
-            -- 9. if filename changed between step 4 and step 8 throw an error
-            assert(new_filename_on_first_gf == new_filename_on_second_gf)
-
-            -- 10: if line number from step 4 and step 8 are the same then we know gF sets the line number
-            ---@type integer?
-            local ret_lnum = new_lnum_on_first_gf
-            if new_lnum_on_second_gf ~= new_lnum_on_first_gf then
-                ret_lnum = nil
-                -- return new_bufnr, new_filename_on_first_gf, nil, nil
-            end
-
-            -- 11.a: run get_cfile
-            -- local cfile_filename, cfile_start_index, cfile_end_index =
-            --     get_cfile()
-
-            -- 11.b if cfile is not the same as filename from step 4 then return {cfile, linenumber, nil}
-            if
-                vim.fs.normalize(cfile_filename)
-                ~= vim.fs.normalize(new_filename_on_first_gf)
-            then
-                return new_bufnr,
-                    new_filename_on_first_gf,
-                    new_lnum_on_first_gf,
-                    nil
-            end
-
-            -- 11.c use vim.fn.getqflist to get column
-            local lines_to_find_column_for =
-                vim.api.nvim_buf_get_lines(scratch_bufnr, 0, 1, false)
-            local items = vim.fn.getqflist({
-                lines = lines_to_find_column_for,
-            }).items
-            local ret_col = nil
-            local ret_bufnr = new_bufnr
-            if #items > 0 then
-                -- {
-                --   bufnr = 24,
-                --   col = 0,
-                --   end_col = 0,
-                --   end_lnum = 0,
-                --   lnum = 34,
-                --   module = "",
-                --   nr = -1,
-                --   pattern = "",
-                --   text = "",
-                --   type = "",
-                --   valid = 1,
-                --   vcol = 0
-                -- }
-                -- Note: errorformat might incorrectly extract the filename
-                -- so we won't use the bufnr returned by getqflist since it is often
-                -- garbage in stack traces
-
-                -- ret_bufnr = items[1].bufnr
-                ret_lnum = items[1].lnum
-                ret_col = items[1].col
-            end
-
-            return ret_bufnr, new_filename_on_first_gf, ret_lnum, ret_col
+            local ok2, err2 = pcall(vim.cmd.normal, { 'gF', bang = true })
+            if not ok2 and err2 ~= nil then error(err2) end
+        elseif not ok then
+            -- 3. if error is not E447 then throw
+            error(err or 'something went wrong')
         end
-    )
 
-    return gf_bufnr, gf_filename, gf_line, gf_col
+        -- We should now be at the new location if it didn't error but we will assert that just in case
+        local new_bufnr = vim.api.nvim_get_current_buf()
+        assert(scratch_bufnr ~= new_bufnr)
+        -- 4. get current line number and filename
+        local new_lnum_on_first_gf = vim.fn.line('.')
+        local new_filename_on_first_gf = vim.api.nvim_buf_get_name(new_bufnr)
+
+        local new_cursor_on_first_gf = vim.api.nvim_win_get_cursor(0)
+        assert(new_cursor_on_first_gf[1] > 0)
+
+        -- 5. move cursor up, or down based on where there are available lines (note gF does not change the column)
+        local new_bufnr_lines = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)
+        if new_cursor_on_first_gf[1] == 1 and #new_bufnr_lines == 2 then
+            vim.api.nvim_win_set_cursor(
+                0,
+                { new_cursor_on_first_gf[1] + 1, new_cursor_on_first_gf[2] }
+            )
+        elseif new_cursor_on_first_gf[1] ~= 1 then
+            vim.api.nvim_win_set_cursor(
+                0,
+                { new_cursor_on_first_gf[1] - 1, new_cursor_on_first_gf[2] }
+            )
+        end
+
+        -- 6. go back cursor and bufnr in step 1
+        vim.api.nvim_set_current_buf(bufnr)
+        vim.api.nvim_win_set_cursor(0, cursor)
+
+        -- 7. do gF
+        vim.cmd.normal({ 'gF', bang = true })
+
+        -- 8. get current line number and filename
+        local new_lnum_on_second_gf = vim.fn.line('.')
+        local new_filename_on_second_gf = vim.api.nvim_buf_get_name(new_bufnr)
+        ---@diagnostic disable-next-line: unused-local
+        local new_cursor_on_second_gf = vim.api.nvim_win_get_cursor(0)
+
+        -- 9. if filename changed between step 4 and step 8 throw an error
+        assert(new_filename_on_first_gf == new_filename_on_second_gf)
+
+        -- 10: if line number from step 4 and step 8 are the same then we know gF sets the line number
+        ---@type integer?
+        local ret_lnum = new_lnum_on_first_gf
+        if new_lnum_on_second_gf ~= new_lnum_on_first_gf then
+            ret_lnum = nil
+            -- return new_bufnr, new_filename_on_first_gf, nil, nil
+        end
+
+        -- 11.a: run get_cfile
+        -- local cfile_filename, cfile_start_index, cfile_end_index =
+        --     get_cfile()
+
+        -- 11.b if cfile is not the same as filename from step 4 then return {cfile, linenumber, nil}
+        if
+            vim.fs.normalize(cfile_filename)
+            ~= vim.fs.normalize(new_filename_on_first_gf)
+        then
+            return {
+                bufnr = new_bufnr,
+                filename = new_filename_on_first_gf,
+                lnum = new_lnum_on_first_gf,
+                col = nil,
+            }
+        end
+
+        -- 11.c use vim.fn.getqflist to get column
+        local lines_to_find_column_for =
+            vim.api.nvim_buf_get_lines(scratch_bufnr, 0, 1, false)
+        local items = vim.fn.getqflist({
+            lines = lines_to_find_column_for,
+        }).items
+        local ret_col = nil
+        local ret_bufnr = new_bufnr
+        if items ~= nil and #items > 0 then
+            -- {
+            --   bufnr = 24,
+            --   col = 0,
+            --   end_col = 0,
+            --   end_lnum = 0,
+            --   lnum = 34,
+            --   module = "",
+            --   nr = -1,
+            --   pattern = "",
+            --   text = "",
+            --   type = "",
+            --   valid = 1,
+            --   vcol = 0
+            -- }
+            -- Note: errorformat might incorrectly extract the filename
+            -- so we won't use the bufnr returned by getqflist since it is often
+            -- garbage in stack traces
+
+            -- ret_bufnr = items[1].bufnr
+            ret_lnum = items[1].lnum
+            ret_col = items[1].col
+        end
+
+        return {
+            bufnr = ret_bufnr,
+            filename = new_filename_on_first_gf,
+            lnum = ret_lnum,
+            col = ret_col,
+        }
+    end)
+
+    return gf_info.bufnr, gf_info.filename, gf_info.lnum, gf_info.col
 end
 
 local function smart_open_buf(dest_bufnr, callback)
@@ -544,7 +544,7 @@ local function get_pack_plugin_link_at_cursor()
     local ok, items_or_error = pcall(vim.pack.get, { name }, { offline = true })
     if not ok then
         local err = items_or_error
-        if err then vim.notify(err, vim.log.levels.ERROR) end
+        if type(err) == 'string' then vim.notify(err, vim.log.levels.ERROR) end
         return nil
     end
 
@@ -621,6 +621,7 @@ local function is_entry_active()
     return pumvisible() and vim.fn.complete_info({ 'selected' }).selected >= 0
 end
 
+---@diagnostic disable-next-line: unused-local
 local function confirm_entry(replace)
     --TODO replicate cmps replace functionality when replace is true
     return '<C-y>'

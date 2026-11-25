@@ -44,12 +44,6 @@ local function tostr(arg)
 
     local str = string.format('%.20g', arg)
 
-    if math.type and math.type(arg) == 'float' and not str:find('[%.,]') then
-        -- Number is a float but looks like an integer.
-        -- Insert ".0" after first run of digits.
-        str = str:gsub('%d+', '%0.0', 1)
-    end
-
     return str
 end
 
