@@ -174,14 +174,33 @@ local function refresh_lightbulb()
     )
 end
 
--- If I ever modify the code to enable/disable I will probably also
--- need to close the timer or I may have a memory leak.
+---@type uv.uv_timer_t?
 local refresh_timer
 
+---@type fun() | nil
 local throttled_refresh_lightbulb
+
 local is_autocmds_setup = false
-function M.enable()
-    if is_autocmds_setup then return end
+
+---Is the lsp lightbulb enabled
+---@return boolean
+function M.is_enabled() return is_autocmds_setup end
+
+---Enables or disables the lsp lightbulb
+---@param enable boolean?
+function M.enable(enable)
+    if enable == nil then enable = true end
+    if enable then
+        is_autocmds_setup = false
+        --clear augroup
+        vim.api.nvim_create_augroup('myconfig.lsp_lightbulb', { clear = true })
+        if refresh_timer ~= nil then refresh_timer:close() end
+        throttled_refresh_lightbulb = nil
+        refresh_timer = nil
+        remove_lightbulb()
+
+        return
+    end
     is_autocmds_setup = true
 
     if throttled_refresh_lightbulb == nil then
@@ -191,7 +210,7 @@ function M.enable()
     end
 
     local augroup_lsp_lightbulb =
-        vim.api.nvim_create_augroup('lsp_lightbulb', { clear = true })
+        vim.api.nvim_create_augroup('myconfig.lsp_lightbulb', { clear = true })
 
     -- Show a lightbulb when code actions are available at the cursor position
     vim.api.nvim_create_autocmd({

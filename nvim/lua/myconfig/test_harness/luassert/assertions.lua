@@ -349,7 +349,11 @@ local function error_matches(state, arguments, level)
         retargs[1] = err_actual
     end
     if type(err_actual) == 'string' then
-        local ok
+        if pattern == nil then
+            error(
+                "pattern shouldn't be nil, TODO refactor so that this if doesn't get hit "
+            )
+        end
         local retargs_ok
         if plain then
             retargs_ok = { pattern }

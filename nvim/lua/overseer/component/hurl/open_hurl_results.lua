@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 return {
     desc = 'Opens the hurl results',
     -- Define parameters that can be passed in to the component

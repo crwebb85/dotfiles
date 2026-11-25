@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 ---File is modified from https://github.com/stevearc/overseer.nvim/blob/965f8159408cee5970421ad36c4523333b798502/lua/overseer/component/on_output_quickfix.lua
 ---Modified to include an append param for appending the results to the quickfix list rather than replacing the list
 ---TODO: Remove commented old code once this is stable (I left the previous code commented out next my modifications to make debugging easier)
@@ -102,7 +103,7 @@ local comp = {
         local comp = {
             qf_id = 0,
             qf_opened = false,
-            on_reset = function(self, task)
+            on_reset = function(self, _task)
                 self.qf_id = 0
                 self.qf_opened = false
             end,

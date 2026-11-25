@@ -727,16 +727,20 @@ end
 local get_docstring = function(ft, context)
     local docstring = {}
     if context then
+        ---@type LuaSnip.Snippet[] this function returns a list if ft is not nil
         local snips_for_ft = require('luasnip').get_snippets(ft)
+
         if snips_for_ft then
             for _, snippet in pairs(snips_for_ft) do
                 if
+                    ---@diagnostic disable-next-line: undefined-field
                     context.name == snippet.name
                     and context.trigger == snippet.trigger
                 then
                     local raw_docstring = snippet:get_docstring()
                     if type(raw_docstring) == 'string' then
                         for chunk in
+                            ---@diagnostic disable-next-line: param-type-mismatch
                             string.gmatch(snippet:get_docstring(), '[^\n]+')
                         do
                             docstring[#docstring + 1] = chunk

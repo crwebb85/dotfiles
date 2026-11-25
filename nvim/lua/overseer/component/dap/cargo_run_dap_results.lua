@@ -1,3 +1,4 @@
+---@diagnostic disable: unused-local
 return {
     desc = 'Runs the debugger (intended to be used with rust-analyzer code lens)',
     -- Define parameters that can be passed in to the component
@@ -35,12 +36,12 @@ return {
 
         return {
 
-            on_init = function(self, _task) require('dap').close() end,
+            on_init = function(_self, __task) require('dap').close() end,
 
-            on_reset = function(self, _task) require('dap').close() end,
+            on_reset = function(_self, _task) require('dap').close() end,
 
-            on_dispose = function(self, _task) end,
-            on_output_lines = function(self, task, lines)
+            on_dispose = function(_self, _task) end,
+            on_output_lines = function(_self, task, lines)
                 for _, value in pairs(lines) do
                     local ok, json = pcall(vim.fn.json_decode, value)
                     if
@@ -54,10 +55,7 @@ return {
                     end
                 end
             end,
-            on_complete = function(self, _task, status, _result)
-                vim.print(status)
-                vim.print(executable)
-
+            on_complete = function(_self, _task, status, _result)
                 if status == 'SUCCESS' and executable ~= nil then
                     require('dap').run({
                         name = 'Rust debug',

@@ -13,33 +13,6 @@ end
 -------------------------------------------------------------------------------
 --- rust-analyzer commands
 
----@type integer?
-local latest_buf_id = nil
-
-local function get_command(args)
-    local ret = ' '
-
-    local dir = args.workspaceRoot
-
-    ret = string.format("cd '%s' && cargo ", dir)
-
-    for _, value in ipairs(args.cargoArgs) do
-        ret = ret .. value .. ' '
-    end
-
-    for _, value in ipairs(args.cargoExtraArgs or {}) do
-        ret = ret .. value .. ' '
-    end
-
-    if not vim.tbl_isempty(args.executableArgs) then
-        ret = ret .. '-- '
-        for _, value in ipairs(args.executableArgs) do
-            ret = ret .. value .. ' '
-        end
-    end
-    return ret
-end
-
 local function create_debug_args(runnable_args)
     local cargo_args = runnable_args.cargoArgs
 
@@ -64,34 +37,6 @@ local function create_debug_args(runnable_args)
         end
     end
     return cargo_args, exec_args
-end
-
-local function run_command(args)
-    -- check if a buffer with the latest id is already open, if it is then
-    -- delete it and continue
-    if latest_buf_id ~= nil then
-        vim.api.nvim_buf_delete(latest_buf_id, { force = true })
-    end
-
-    -- create the new buffer
-    latest_buf_id = vim.api.nvim_create_buf(false, true)
-
-    -- split the window to create a new buffer and set it to our window
-    vim.cmd.split()
-    local win = vim.api.nvim_get_current_win()
-    vim.api.nvim_win_set_buf(win, latest_buf_id)
-
-    vim.cmd.resize('-5')
-
-    local command = get_command(args)
-
-    -- run the command
-    vim.fn.jobstart(command, { term = true })
-
-    -- when the buffer is closed, set the latest buf id to nil else there are
-    -- some edge cases with the id being sit but a buffer not being open
-    local function onDetach(_, _) latest_buf_id = nil end
-    vim.api.nvim_buf_attach(latest_buf_id, false, { on_detach = onDetach })
 end
 
 local function debug_command(args, rust_debug_adapter)
@@ -126,10 +71,6 @@ function M.setup_command_handlers()
 
     vim.lsp.commands['json.sort'] = sort_json
 
-    -- based on https://github.com/E-ricus/lsp_codelens_extensions.nvim/tree/main
-    vim.lsp.commands['rust-analyzer.runSingle'] = function(command)
-        run_command(command.arguments[1].args)
-    end
     vim.lsp.commands['rust-analyzer.debugSingle'] = function(command)
         debug_command(command.arguments[1].args)
     end
