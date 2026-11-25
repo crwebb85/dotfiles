@@ -231,6 +231,15 @@ end
 function M.set_diagnostic_list(opts)
     if opts.filewin == nil then
         vim.diagnostic.setqflist(opts)
+
+        local title = opts.title or 'Diagnostics'
+        local list_info = api.find_list_info_for_title({
+            filewin = nil,
+            title = title,
+        })
+        if list_info ~= nil and list_info.nr ~= nil then
+            vim.api.nvim_command(('silent %dchistory'):format(list_info.nr))
+        end
     else
         --TODO ugh setloclist only sets the diagnostics for
         --the current buffer

@@ -105,6 +105,38 @@ local M = {}
 ---the list title |quickfix-title|
 ---@field title? string
 
+---Information about the quickfix list based on
+---values returned by vim.fn.getloclist and vim.fn.getqflist when
+---all fields except items are returned but with better normalized output
+---1. the default vimscript values of fields are converted to nil
+---2. filewinid is determined by input rather than output since vim.fn.getloclist
+---   filewinid is quirky
+---@class GetListInfo
+---@field filewinid? integer the window that location list is linked to (nil for quickfix list)
+---the total number of changes made to the list |quickfix-changedtick|
+---@field changetick integer
+---the |quickfix-context|
+---@field context? any
+---See |quickfix-ID|;
+---@field id integer
+---See |quickfix-index|
+---@field idx integer idx
+---The quickfix number
+---@field nr integer
+---number of the buffer displayed in the quickfix window. Returns nil if the
+---quickfix buffer is not present (aka has never been openend). Once opened this
+---bufnr won't change unless bufwipeout is called on the bufnr
+---See |quickfix-buffer|.
+---@field qfbufnr? integer
+---the quickfix |window-ID| for the current tab.
+---@field qfwinid? number nil if window not open in current tab
+---the function used to display the quickfix text
+---@field quickfixtextfunc? string | fun(info: my.fn.quickfixtextfunc.info) : string[]
+---number of entries in the quickfix list
+---@field size? integer
+---the list title |quickfix-title|
+---@field title? string
+
 ---@class GetListEntriesOpts : GetListOpts
 ---Get information for the quickfix entry at this index in the list specified
 ---by "id" or "nr". If set to zero, then uses the current entry. See |quickfix-index|
@@ -123,6 +155,24 @@ local M = {}
 ---@field enter? boolean
 
 ---@class GetListOpts
+---the window number or the |window-ID| the list is for. When {win} is zero
+---the current window's location list is used. When nil the quickfix list is used.
+---@field filewin? integer
+---get information for the quickfix list with |quickfix-ID|; zero means the id
+---for the current list or the list specified by "nr"
+---@field id? number
+---get information for this quickfix list; zero means the current quickfix list
+---and "$" means the last quickfix list
+---@field nr? number | string
+
+---@class FindListInfoForTitleOpts
+---the window number or the |window-ID| the list is for. When {win} is zero
+---the current window's location list is used. When nil the quickfix list is used.
+---@field filewin? integer
+---The title search for in the list history
+---@field title string
+
+---@class GetListIdForOpts
 ---the window number or the |window-ID| the list is for. When {win} is zero
 ---the current window's location list is used. When nil the quickfix list is used.
 ---@field filewin? integer
@@ -161,9 +211,8 @@ local function get_winid(win)
     return win
 end
 
----Get all the fields for the the quickfix/location list info
+---Get all the fields for the quickfix/location list info
 ---@param opts? GetListEntriesOpts the list opts
----TODO create a sanitized version of my.fn.getlist.result properly sets values to nil
 ---@return GetListResult? result
 function M.get_list(opts)
     opts = opts or {}
@@ -210,7 +259,7 @@ function M.get_list(opts)
 
     if filewinid ~= nil and result.winid == filewinid then
         --lol so if the winid in the result is the winid that you are fetching
-        --the location list for then that means you tried fetching the location list
+        --the location list for, then that means you tried fetching the location list
         --for a window that is also a location list when that window doesn't
         --have a location list yet. (listception) If it did have one it would have
         --returned a different winid.
@@ -271,6 +320,155 @@ function M.get_list(opts)
     }
 end
 
+---Get information fields for the quickfix/location list
+---(Excludes entries)
+---
+---Intended to be used for situations
+---where we need information about a quickfix list but don't
+---want to allocate memory for the items as a lua table (which could be a large list)
+---@param opts? GetListOpts the list opts
+---@return GetListInfo? result
+function M.get_list_info(opts)
+    opts = opts or {}
+
+    ---Note: we don't grab filewinid from getloclist since getloclist always returns 0
+    ---unless the inputed nr (first parameter of getloclist) is the winnr/winid
+    ---of the location list
+    local filewinid = nil
+    if opts.filewin ~= nil then
+        filewinid = get_winid(opts.filewin)
+        --if get_winid function is called with a win but get_winid can't convert
+        --to a valid winid then the window doesn't exist and cannot have a location list
+        if filewinid == nil then return nil end
+    end
+
+    local result
+    if filewinid ~= nil then
+        ---@type my.fn.getlist.result
+        result = vim.fn.getloclist(filewinid, {
+            id = opts.id or 0,
+            nr = opts.nr or 0,
+
+            idx = 0,
+            changetick = 0,
+            context = 0,
+            qfbufnr = 0,
+            quickfixtextfunc = 0,
+            size = 0,
+            title = 0,
+        })
+
+        --If the result is an empty table then
+        --that means the inputed win is no longer
+        --a valid window so we return nil
+        if next(result) == nil then return nil end
+    else
+        ---@type my.fn.getlist.result
+        result = vim.fn.getqflist({
+            id = opts.id or 0,
+            nr = opts.nr or 0,
+
+            idx = 0,
+            changetick = 0,
+            context = 0,
+            qfbufnr = 0,
+            quickfixtextfunc = 0,
+            size = 0,
+            title = 0,
+        })
+    end
+    if result.id == 0 then
+        ---if id is nil that means the quickfix list doesn't exist
+        ---for the specified win, id, or nr
+        return nil
+    end
+
+    if filewinid ~= nil and result.winid == filewinid then
+        --lol so if the winid in the result is the winid that you are fetching
+        --the location list for, then that means you tried fetching the location list
+        --for a window that is also a location list when that window doesn't
+        --have a location list yet. (listception) If it did have one it would have
+        --returned a different winid.
+        --
+        --"But how do you even get a location list window to have it's own location list?
+        --Doesn't setloclist on the location list window winid just update that location list?"
+        --
+        --Answer: well yes that is correct but you can just change the buf in the location list window
+        --to scratch buffer use setloclist and then change the buffer back to the
+        --original location list buffer. Now you have a location list window
+        --with own location list". So yeah this is a real edge-case.
+
+        return nil
+    end
+
+    local context = result.context
+    if context == '' then context = nil end
+
+    ---@type integer?
+    local idx = result.idx
+    if idx == 0 then idx = nil end
+
+    if result.nr == 0 then error('nr should not be 0') end
+
+    ---@type integer?
+    local qfbufnr = result.qfbufnr
+    if qfbufnr == 0 then qfbufnr = nil end
+
+    ---@type integer?
+    local qfwinid = result.winid
+    if qfwinid == 0 then qfwinid = nil end
+
+    ---@type nil | string | fun(info: my.fn.quickfixtextfunc.info) : string[]
+    local quickfixtextfunc = result.quickfixtextfunc
+    if quickfixtextfunc == '' then quickfixtextfunc = nil end
+
+    local qfwininfo
+    if qfwinid ~= nil then qfwininfo = vim.fn.getwininfo(qfwinid) end
+
+    local filewininfo
+    if filewinid ~= nil then filewininfo = vim.fn.getwininfo(filewinid) end
+
+    return {
+        changetick = result.changetick,
+        context = context,
+        id = result.id,
+        idx = idx,
+        nr = result.nr,
+        filewinid = filewinid,
+        filewininfo = filewininfo,
+        qfbufnr = qfbufnr,
+        qfwinid = qfwinid,
+        qfwininfo = qfwininfo,
+        quickfixtextfunc = quickfixtextfunc,
+        size = result.size,
+        title = result.title,
+    }
+end
+
+---Finds the first list info in the list history that matches the title
+---search string
+---@param opts FindListInfoForTitleOpts
+---@return GetListInfo? result
+function M.find_list_info_for_title(opts)
+    local last_list_info = M.get_list_info({
+        filewin = opts.filewin,
+        nr = '$',
+    })
+    if last_list_info == nil then return nil end
+    local last_list_nr = last_list_info.nr or 0
+    for i = 1, last_list_nr do
+        local list_info = M.get_list_info({
+            nr = i,
+        })
+
+        if list_info ~= nil and list_info.title == opts.title then
+            return list_info
+        end
+    end
+
+    return nil
+end
+
 ---Used to get the window that the location list from the window that the location
 ---list is displayed in.
 ---Quirks:
@@ -278,6 +476,8 @@ end
 --- 2. If you open the location list buffer in a non-location list window. This will return nil
 --- 3. If you set the buffer for the location list window to a different location list buffer this will return the
 ---    winid that the original buffer would have returned
+---@param qfwin integer?
+---@return integer? filewinid
 function M.get_filewinid(qfwin)
     local qfwinid = get_winid(qfwin)
     if qfwinid == nil then
@@ -456,7 +656,7 @@ end
 ---@param what vim.fn.setqflist.what
 ---@return boolean success true if was successfully able to set the list
 function M.set_list(filewin, action, what)
-    --Notes: for a higheer level api:
+    --Notes: for a higher level api:
     --when `what` has no dictionary entry the error  `E5108: Lua: Vim:E715: Dictionary required` will be thrown
     local response
     if filewin == nil then
