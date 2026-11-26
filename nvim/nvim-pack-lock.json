@@ -21,7 +21,7 @@
       "src": "https://github.com/stevearc/conform.nvim"
     },
     "coop.nvim": {
-      "rev": "26df3be54846ed44b5a9d7749f7780049931b8a8",
+      "rev": "ce1b286857412dc15cdac8e7e1637375fd5adddd",
       "src": "https://github.com/gregorias/coop.nvim"
     },
     "csharpls-extended-lsp.nvim": {
@@ -29,11 +29,11 @@
       "src": "https://github.com/Decodetalkers/csharpls-extended-lsp.nvim"
     },
     "diffview-plus.nvim": {
-      "rev": "3aba39f4d1704cc7aa26af487ab5579b5c614437",
+      "rev": "5e8ea53418336be4b9a10600318cae8749063fdb",
       "src": "https://github.com/dlyongemallo/diffview-plus.nvim"
     },
     "friendly-snippets": {
-      "rev": "b2ea5c41a150ba72fb656eedb4ed0a86d138d945",
+      "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1",
       "src": "https://github.com/rafamadriz/friendly-snippets"
     },
     "git-conflict.nvim": {
@@ -41,11 +41,11 @@
       "src": "https://github.com/akinsho/git-conflict.nvim"
     },
     "gitlinker.nvim": {
-      "rev": "b710fe0e0c997236104f43db49905ab67f8d1f64",
+      "rev": "e035542b103876f7ecafaf5c7f1ff4764ca6ff55",
       "src": "https://github.com/linrongbin16/gitlinker.nvim"
     },
     "gitsigns.nvim": {
-      "rev": "1e9d0fbfe7ff848bc402d2c2e2854fb4eff2dce7",
+      "rev": "166c03131e6a3528f692dd89f37668d991f17baa",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
     "heirline.nvim": {
@@ -70,15 +70,15 @@
       "src": "https://github.com/williamboman/mason.nvim"
     },
     "mini.extra": {
-      "rev": "6cbc59d875a9768819091d0a56223205022cbe72",
+      "rev": "4384356a18a230de6f4c930a8fc720085c3fa0df",
       "src": "https://github.com/nvim-mini/mini.extra"
     },
     "mini.icons": {
-      "rev": "eab3e692d796d78ea6ffc978d8a380ff26fcf4e3",
+      "rev": "5d58117d176c133f4cb5585ec8cb3450881c89a0",
       "src": "https://github.com/nvim-mini/mini.icons"
     },
     "mini.pick": {
-      "rev": "32ead2c8016a68487de87f23d604135843b0196d",
+      "rev": "fda834789d64858c15e2a875770b3fca17c3d10c",
       "src": "https://github.com/nvim-mini/mini.pick"
     },
     "molten-nvim": {
@@ -115,7 +115,7 @@
       "src": "https://github.com/rcarriga/nvim-dap-ui"
     },
     "nvim-lspconfig": {
-      "rev": "7d120778543b876b5a1e216e4ae9f1cb0b88a01b",
+      "rev": "9691c9af52cd12c9accc6dc6d0540593c705bca8",
       "src": "https://github.com/neovim/nvim-lspconfig"
     },
     "nvim-nio": {
@@ -156,15 +156,15 @@
       "src": "https://github.com/quarto-dev/quarto-nvim"
     },
     "refactoring.nvim": {
-      "rev": "ea18f97c58276e213736c9f0193f7aa4c690693e",
+      "rev": "642f608edad8776d65a0d5a402cb153c1e19a0b6",
       "src": "https://github.com/ThePrimeagen/refactoring.nvim"
     },
     "render-markdown.nvim": {
-      "rev": "8e8795368391036643b622875a6da6a51bcd33f4",
+      "rev": "a67f826164c38c836fc6060f32b275c4c43317a7",
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
     "schemastore.nvim": {
-      "rev": "246ca2fa1323ee1312b84352ab09b8c2fa292888",
+      "rev": "5926c7899b2e36cd0f944ef3a933abd68c0fcdb8",
       "src": "https://github.com/b0o/schemastore.nvim"
     },
     "substitute.nvim": {
@@ -468,7 +468,7 @@
       "src": "https://github.com/mbbill/undotree"
     },
     "unnest.nvim": {
-      "rev": "dbe0da4a593eeb432d770fbe7a2f4f2c078d9b10",
+      "rev": "e9e269134ad85eb45c4e1fa3654801be0d3641b7",
       "src": "https://github.com/brianhuster/unnest.nvim"
     },
     "venv-selector.nvim": {
