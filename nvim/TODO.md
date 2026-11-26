@@ -1,5 +1,15 @@
 ### Unorganized TODO:
 
+- make find files smart cased
+- replace multicursor plugin
+- detect nvim lua folder root
+- detect plugin nvim folder root (from site dir)
+- try eslint again
+- dendron
+- replace kulala.nvim
+- fix keymap conflict of <leader>e on diffview.nvim and harpoon
+- create my on version pick live grep with better customization
+- add my gitworktree improvements
 - look into skeleton (file template) plugins/configuration
 - try out basedpyright lsp [example](https://www.reddit.com/r/neovim/comments/1cpkeqd/comment/l3ux37y/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button)
 - Use counts on harpoon for multiple lists
@@ -13,11 +23,7 @@
 - have seperate keymaps for surround that adds spaces instead of adding them by default to `([{`
 - add smart operator to select in quotes that works with any quote and markdown code blocks
 - fix default markdown tabs length to match formatter
-- fix omnisharp range semantic tokens
 - finish PR for oil.nvim
-- there are bugs in comment.nvim for detecting the current injected
-  treesitter context powershell in markdown codeblock doesn't work. Also
-  issue https://github.com/numToStr/Comment.nvim/issues/511
 - make treesitter selection keymaps use same namespaces as treesitter navigation keymaps
 
 ### Bugs
@@ -52,16 +58,6 @@
       [C]: in function 'edit'
       ...b/AppData/Local/nvim-data/lazy/oil.nvim/lua/oil/init.lua:385: in function 'open'
       .config\nvim/lua/config/lazy.lua:942: in function <.config\nvim/lua/config/lazy.lua:932>
-  ```
-
-### Bugs I don't think are happening anymore
-
-### Neovim bugs
-
-- regression: LspStop no longer clears diagnostics
-
-  ```
-
   ```
 
 ### TODO and Workflows that need improvements
@@ -147,6 +143,9 @@
   - [ ] integrate overseer with neotest
   - [ ] add buffer and path completion to Grep and GrepAdd commands
   - [ ] command to output neotest output panel (has ft "neotest-output-panel") to qflist (need to find longest column and concat lines with the same length)
+  - [x] replace QFLspDiagnostics with my own version vim.diagnostic.setloclist that behaves like setqflist
+  - [ ] add delete keymaps to quickfix list
+  - [ ] sort quick fix list
 - [ ] SQL
   - [ ] tsql treesitter
   - [ ] tsql formatter

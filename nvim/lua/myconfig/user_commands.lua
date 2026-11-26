@@ -773,8 +773,11 @@ vim.api.nvim_create_user_command('QFLspDiagnostics', function(args)
         end
     end
     if #severity == 0 then severity = nil end
+    local bufnr = nil
+    if args.bang then bufnr = vim.api.nvim_get_current_buf() end
     require('myconfig.quickfix').operations.set_diagnostic_list({
         filewin = nil,
+        bufnr = bufnr, -- nil if not bang
         severity = severity,
         open = false, -- So I can chain command together
         format = function(diagnostic)
@@ -786,11 +789,12 @@ vim.api.nvim_create_user_command('QFLspDiagnostics', function(args)
         end,
     })
 end, {
-    desc = 'Adds lsp diagnostic to the Quickfix list',
+    desc = 'Adds lsp diagnostic to the Quickfix list (bang for only current buffer)',
     complete = make_fuzzy_completion(
         function() return DIAGNOSTIC_SEVERITIES end
     ),
     nargs = '*',
+    bang = true,
     bar = true,
 })
 
@@ -807,8 +811,11 @@ vim.api.nvim_create_user_command('QFLspDiagnosticsContext', function(args)
         end
     end
     if #severity == 0 then severity = nil end
+    local bufnr = nil
+    if args.bang then bufnr = vim.api.nvim_get_current_buf() end
     require('myconfig.quickfix').operations.set_diagnostic_list({
         filewin = nil,
+        bufnr = bufnr, -- nil if not bang
         severity = severity,
         open = false, -- So I can chain command together
         format = function(diagnostic)
@@ -829,11 +836,12 @@ vim.api.nvim_create_user_command('QFLspDiagnosticsContext', function(args)
         end,
     })
 end, {
-    desc = 'Adds lsp diagnostic to the Quickfix list with extra context',
+    desc = 'Adds lsp diagnostic to the Quickfix list with extra context (bang for only current buffer)',
     complete = make_fuzzy_completion(
         function() return DIAGNOSTIC_SEVERITIES end
     ),
     nargs = '*',
+    bang = true,
     bar = true,
 })
 
@@ -853,8 +861,13 @@ vim.api.nvim_create_user_command('LocLspDiagnostics', function(args)
 
     local filewinid =
         require('myconfig.quickfix').api.determine_filewinid_for_user_command(0)
+
+    local bufnr = nil
+    if args.bang then bufnr = vim.api.nvim_get_current_buf() end
+
     require('myconfig.quickfix').operations.set_diagnostic_list({
         filewin = filewinid,
+        bufnr = bufnr, -- nil if not bang
         severity = severity,
         open = false, -- So I can chain command together
         format = function(diagnostic)
@@ -866,11 +879,12 @@ vim.api.nvim_create_user_command('LocLspDiagnostics', function(args)
         end,
     })
 end, {
-    desc = 'Adds lsp diagnostic to the location list',
+    desc = 'Adds lsp diagnostic to the location list (bang for only current buffer)',
     complete = make_fuzzy_completion(
         function() return DIAGNOSTIC_SEVERITIES end
     ),
     nargs = '*',
+    bang = true,
     bar = true,
 })
 
@@ -890,8 +904,13 @@ vim.api.nvim_create_user_command('LocLspDiagnosticsContext', function(args)
 
     local filewinid =
         require('myconfig.quickfix').api.determine_filewinid_for_user_command(0)
+
+    local bufnr = nil
+    if args.bang then bufnr = vim.api.nvim_get_current_buf() end
+
     require('myconfig.quickfix').operations.set_diagnostic_list({
         filewin = filewinid,
+        bufnr = bufnr, -- nil if not bang
         severity = severity,
         open = false, -- So I can chain command together
         format = function(diagnostic)
@@ -912,11 +931,12 @@ vim.api.nvim_create_user_command('LocLspDiagnosticsContext', function(args)
         end,
     })
 end, {
-    desc = 'Adds lsp diagnostic to the location list with extra context',
+    desc = 'Adds lsp diagnostic to the location list with extra context (bang for only current buffer)',
     complete = make_fuzzy_completion(
         function() return DIAGNOSTIC_SEVERITIES end
     ),
     nargs = '*',
+    bang = true,
     bar = true,
 })
 
