@@ -25,6 +25,8 @@ local M = {}
 ---the window number or the |window-ID| the list is for. When {win} is zero
 ---the current window's location list is used. When nil the quickfix list is used.
 ---@field filewin? integer
+---The bufnr to fetch diagnostics for. If not nil, will filter results by bufnr
+---@field bufnr? integer
 
 ---@class SetBreakpointQueryListOpts
 ---the window number or the |window-ID| the list is for. When {win} is zero
@@ -229,21 +231,59 @@ end
 ---set the location or quickfix list with diagnostics
 ---@param opts SetDiagnosticListOpts
 function M.set_diagnostic_list(opts)
-    if opts.filewin == nil then
-        vim.diagnostic.setqflist(opts)
+    opts = opts or {}
+    local open = vim.nonnil(opts.open, true)
+    local title = opts.title or 'Diagnostics'
+    local bufnr = opts.bufnr
+    if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
 
-        local title = opts.title or 'Diagnostics'
-        local list_info = api.find_list_info_for_title({
-            filewin = nil,
-            title = title,
-        })
-        if list_info ~= nil and list_info.nr ~= nil then
-            vim.api.nvim_command(('silent %dchistory'):format(list_info.nr))
+    local diagnostics = vim.diagnostic.get(bufnr, {
+        namespace = opts.namespace,
+        severity = opts.severity,
+    })
+
+    if opts.format ~= nil then
+        ---@type fun(diagnostic:vim.Diagnostic): string?
+        local format = opts.format
+
+        vim.validate('format', format, 'function')
+
+        ---@type vim.Diagnostic[]
+        local formatted = {}
+        for _, diagnostic in ipairs(diagnostics) do
+            local message = format(diagnostic)
+            if message ~= nil then
+                local formatted_diagnostic = vim.deepcopy(diagnostic, true)
+                formatted_diagnostic.message = message
+                formatted[#formatted + 1] = formatted_diagnostic
+            end
         end
-    else
-        --TODO ugh setloclist only sets the diagnostics for
-        --the current buffer
-        vim.diagnostic.setloclist(opts)
+        diagnostics = formatted
+    end
+    local items = vim.diagnostic.toqflist(diagnostics)
+    local list_info = api.find_list_info_for_title({
+        filewin = opts.filewin,
+        title = title,
+    })
+    local qf_id = list_info and list_info.id or nil
+    local qf_nr = list_info and list_info.nr or nil
+
+    local ok = api.set_list(opts.filewin, 'u', {
+        title = title,
+        items = items,
+        id = qf_id,
+        nr = qf_nr,
+    })
+    if not ok then error('Could not update list. Probably invalid input') end
+
+    if #items == 0 then vim.notify('No items set!', vim.log.levels.INFO) end --TODO work on verbiage
+
+    if qf_nr ~= nil then
+        api.change_history_list({ filewin = opts.filewin, nr = qf_nr })
+    end
+
+    if open then
+        api.open_list_window({ filewin = opts.filewin, enter = true })
     end
 end
 

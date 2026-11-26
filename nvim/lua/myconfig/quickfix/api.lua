@@ -154,6 +154,13 @@ local M = {}
 ---Enter the list window after open (Default: true)
 ---@field enter? boolean
 
+---@class ChangeHistoryListOpts
+---the window number or the |window-ID| the list is for. When {win} is zero
+---the current window's location list is used. When nil the quickfix list is used.
+---@field filewin? integer
+---The quickfix number
+---@field nr integer
+
 ---@class GetListOpts
 ---the window number or the |window-ID| the list is for. When {win} is zero
 ---the current window's location list is used. When nil the quickfix list is used.
@@ -458,6 +465,7 @@ function M.find_list_info_for_title(opts)
     local last_list_nr = last_list_info.nr or 0
     for i = 1, last_list_nr do
         local list_info = M.get_list_info({
+            filewin = opts.filewin,
             nr = i,
         })
 
@@ -667,7 +675,7 @@ function M.set_list(filewin, action, what)
         --will just update the current list
         response = vim.fn.setloclist(filewin, {}, action, what)
     end
-    return response == 0 -- 0 means success, -1 means failure
+    return response ~= -1 -- 0 means success, -1 means failure
 end
 
 ---Checks if the quickix list is open in the specified tab
@@ -767,7 +775,6 @@ function M.open_list_window(opts)
         --for the tab used to call open_list_window which may not be the tab that
         --the location list was opened in.
         local list = M.get_list({ filewin = opts.filewin })
-        -- vim.print(list)
         if list ~= nil and list.qfwinid ~= nil then qfwinid = list.qfwinid end
     end)
 
@@ -785,5 +792,20 @@ function M.close_list_window(opts)
 end
 
 function M.toggle_list_window(_) error('not yet implemented') end
+
+---equivalent to :chistory and :lhistory
+---@param opts ChangeHistoryListOpts
+function M.change_history_list(opts)
+    if opts.filewin == nil then
+        vim.api.nvim_command(('silent %dchistory'):format(opts.nr))
+    else
+        vim.api.nvim_win_call(
+            opts.filewin,
+            function()
+                vim.api.nvim_command(('silent %dlhistory'):format(opts.nr))
+            end
+        )
+    end
+end
 
 return M
