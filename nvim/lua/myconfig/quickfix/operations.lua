@@ -276,7 +276,10 @@ function M.set_diagnostic_list(opts)
     })
     if not ok then error('Could not update list. Probably invalid input') end
 
-    if #items == 0 then vim.notify('No items set!', vim.log.levels.INFO) end --TODO work on verbiage
+    vim.notify(
+        string.format('Set number of entries: %s', #items),
+        vim.log.levels.INFO
+    )
 
     if qf_nr ~= nil then
         api.change_history_list({ filewin = opts.filewin, nr = qf_nr })
