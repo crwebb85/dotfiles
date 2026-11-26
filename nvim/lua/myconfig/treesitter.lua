@@ -360,7 +360,7 @@ end
 
 --- Execute function in parallel for each non-errored plugin in the list
 --- @param parsers MyTreesitterParser[]
---- @param f async fun(spec: MyTreesitterParserSpec)
+--- @param f async fun(parser: MyTreesitterParser)
 --- @param progress_action string
 local function run_list(parsers, f, progress_action)
     local report_progress = new_progress_report(progress_action)
