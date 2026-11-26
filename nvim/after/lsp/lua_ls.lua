@@ -250,9 +250,42 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end,
 })
 
+local root_markers1 = {
+    '.emmyrc.json',
+    '.luarc.json',
+    '.luarc.jsonc',
+}
+local root_markers2 = {
+    '.luacheckrc',
+    '.stylua.toml',
+    'stylua.toml',
+    'selene.toml',
+    'selene.yml',
+}
+
 ---@type vim.lsp.Config
 return {
+    root_dir = function(bufnr, on_dir)
+        local fname = vim.api.nvim_buf_get_name(bufnr)
+        local vimruntime_dir =
+            require('myconfig.utils.path').get_vimruntime_dir()
+        -- Check if the file is inside vimruntime dir
+        if vim.fs.relpath(vimruntime_dir, fname) ~= nil then
+            on_dir(vimruntime_dir)
 
+            return
+        end
+
+        -- Fallback to standard root markers for files outside neovim runtime directory
+        local root_markers = {
+            root_markers1,
+            root_markers2,
+            { '.git' },
+            {},
+        }
+        local root = vim.fs.root(bufnr, root_markers)
+        if root then on_dir(root) end
+    end,
     ---@type lspconfig.settings.lua_ls
     settings = {
         Lua = {
