@@ -161,7 +161,8 @@ H.poke_picker_throttle = function(querytick_ref)
 
     local latest_time, dont_check_querytick =
         vim.uv.hrtime(), querytick_ref == nil
-    local threshold = 1000000 * H.pickers.active.opts.delay.async
+    local threshold = 1000000
+        * require('mini.pick').get_picker_opts().delay.async
     local hrtime = vim.uv.hrtime
     local poke_is_picker_active = require('mini.pick').poke_is_picker_active
     return function()
@@ -170,7 +171,10 @@ H.poke_picker_throttle = function(querytick_ref)
         latest_time = now
         -- Return positive if picker is active and no query updates (if asked)
         return poke_is_picker_active()
-            and (dont_check_querytick or querytick_ref == H.querytick)
+            and (
+                dont_check_querytick
+                or querytick_ref == require('mini.pick').get_querytick()
+            )
     end
 end
 H.files_fallback_items = function(cwd)
@@ -306,6 +310,142 @@ M.files_with_glob = function(local_opts, opts)
     }, opts)
 end
 
+---This function was AI generated
+---
+---Override for require('mini.pick').default_match
+---
+---Note: use this for any picker that calculates the item list once
+---(aka don't use for grep_live because that one filters live using ripgrep
+---rerunning ripgrep on each change to the prompt)
+---
+---Behaves like the default_match except fuzzy match always
+---uses smart case matching. The normal default match would only smart match
+---when
+---```lua
+---     vim.o.ignorecase = true
+---     vim.o.smartcase = true
+---```
+---but I don't like those combination of options outside of my pickers so I had
+---to override this.
+---
+---Note: This is meant to be paired with my M.smart_case_show
+---so that capital letters matched by this M.smart_case_match also
+---get highlighted in the picker list
+---
+---@param stritems table Array of all stritems.
+---@param inds table Array of `stritems` indexes to match. All of them should point
+---   at string elements of `stritems`. No check is done for performance reasons.
+---@param query table Array of strings.
+---@param opts table|nil Options. Possible fields:
+---   - <sync> `(boolean)` - Whether to match synchronously. Default: `false`.
+---   - <preserve_order> `(boolean)` - Whether to skip sort step. Default: `false`.
+---
+---@return table|nil Depending on whether computation is synchronous (either `opts.sync`
+---   is `true` or there is an active picker):
+---   - If yes, array of `stritems` indexes matching the `query` (from best to worst).
+---   - If no, `nil` is returned with |MiniPick.set_picker_match_inds()| used later.
+function M.smart_case_match(stritems, inds, query, opts)
+    local prompt = table.concat(query)
+    local has_upper = prompt:match('%u') ~= nil
+
+    if has_upper then
+        return require('mini.pick').default_match(stritems, inds, query, opts)
+    end
+
+    local lower_items = {}
+    for i, s in ipairs(stritems) do
+        lower_items[i] = s:lower()
+    end
+
+    local lower_query = {}
+    for i, ch in ipairs(query) do
+        lower_query[i] = ch:lower()
+    end
+
+    return require('mini.pick').default_match(
+        lower_items,
+        inds,
+        lower_query,
+        opts
+    )
+end
+local function find_fuzzy_positions(str, query_chars)
+    local positions = {}
+    local pos = 1
+    for _, ch in ipairs(query_chars) do
+        -- Skip mini.pick special prefix/suffix tokens
+        if ch ~= "'" and ch ~= '^' and ch ~= '$' and ch ~= '*' then
+            local found = str:find(ch, pos, true)
+            if not found then return {} end
+            table.insert(positions, found)
+            pos = found + 1
+        end
+    end
+    return positions
+end
+
+local mini_pick_smart_case_hl_ns_id =
+    vim.api.nvim_create_namespace('mini_pick_smart_case_hl')
+
+---This function was AI generated
+---Note: use this for any picker that uses my M.smart_case_match
+---
+---Override for require('mini.pick').default_show
+---that is meant to be paired with my M.smart_case_match
+---so that capital letters matched by M.smart_case_match also
+---get highlighted in the picker list
+---
+---@param buf_id number Identifier of target buffer.
+---@param items table Array of items to show.
+---@param query table Array of strings representing query.
+---@param opts table|nil Options. Possible fields:
+---   - <show_icons> `(boolean)` - whether to show icons for entries recognized as
+---     valid actually present paths on disk (see |MiniPick-source.items-common|),
+---     empty space otherwise. Tries to use `text` field as fallback for path.
+---     Default: `false`. Note: |MiniPick.builtin| pickers showing file/directory
+---     paths use `true` by default.
+---   - <icons> `(table)` - table with fallback icons used if icon provider
+---     does not itself supply default icons for category. Can have fields:
+---       - <directory> `(string)` - icon for directory. Default: " ".
+---       - <file> `(string)` - icon for file. Default: " ".
+---       - <none> `(string)` - icon for non-valid path. Default: "  ".
+function M.smart_case_show(buf_id, items, query, opts)
+    require('mini.pick').default_show(buf_id, items, query, opts)
+
+    local prompt = table.concat(query)
+    if prompt == '' or prompt:match('%u') then return end
+
+    vim.api.nvim_buf_clear_namespace(
+        buf_id,
+        mini_pick_smart_case_hl_ns_id,
+        0,
+        -1
+    )
+
+    local lower_query = {}
+    for i, ch in ipairs(query) do
+        lower_query[i] = ch:lower()
+    end
+
+    local lines = vim.api.nvim_buf_get_lines(buf_id, 0, -1, false)
+    for line_idx, line in ipairs(lines) do
+        local positions = find_fuzzy_positions(line:lower(), lower_query)
+        for _, col in ipairs(positions) do
+            vim.api.nvim_buf_set_extmark(
+                buf_id,
+                mini_pick_smart_case_hl_ns_id,
+                line_idx - 1,
+                col - 1,
+                {
+                    end_col = col,
+                    hl_group = 'MiniPickMatchRanges',
+                    priority = 200,
+                }
+            )
+        end
+    end
+end
+
 -------------------------------------------------------------------------------
 --- Pick files
 
@@ -320,6 +460,8 @@ function M.files_picker()
         {
             source = {
                 name = 'Find Files',
+                match = M.smart_case_match,
+                show = M.smart_case_show,
             },
         }
     )
@@ -345,6 +487,8 @@ function M.harpoon_picker()
         source = {
             name = 'Harpoon',
             items = file_paths,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -359,6 +503,8 @@ function M.projects_picker()
         source = {
             name = 'My Projects',
             items = project_paths,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
 
         -- mappings = {
@@ -377,6 +523,8 @@ function M.pocs_picker()
         source = {
             name = 'My Projects',
             items = require('myconfig.utils.path').get_poc_paths(),
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -403,6 +551,8 @@ function M.notes_files_picker()
                 name = 'Find Files (Notes)',
                 -- Overrides the current working directory to just your notes directory
                 cwd = cwd,
+                match = M.smart_case_match,
+                show = M.smart_case_show,
             },
         }
     )
@@ -438,6 +588,8 @@ function M.neovim_config_find_files_picker()
         source = {
             name = 'Find Files (neovim config)',
             cwd = cwd,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -468,6 +620,8 @@ function M.skeleton_find_files_picker()
         source = {
             name = 'Find Files (skeletons)',
             cwd = cwd,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -498,6 +652,8 @@ function M.neovim_data_find_files()
         source = {
             name = 'Find Files (neovim data)',
             cwd = cwd,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -528,6 +684,8 @@ function M.neovim_plugin_find_files()
         source = {
             name = 'Find Files (neovim plugin)',
             cwd = cwd,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -537,6 +695,8 @@ function M.neovim_plugin_find_dir()
         source = {
             name = 'Plugin Directories',
             items = require('myconfig.utils.path').list_nvim_plugin_dirs(),
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -572,6 +732,8 @@ function M.neovim_runtime_find_files()
         source = {
             name = 'Find Files (neovim runtime)',
             cwd = cwd,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -689,6 +851,8 @@ function M.yaml_schema()
                 }
                 set_schema(bufnr, schema)
             end,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     })
 end
@@ -1017,6 +1181,8 @@ function M.media_files()
     require('mini.pick').builtin.cli({ command = command }, {
         source = {
             name = 'Media Files',
+            match = M.smart_case_match,
+            show = M.smart_case_show,
             -- Replaces the attach_mappings behavior
             choose = function(item)
                 if item and item ~= '' then
@@ -1076,6 +1242,8 @@ function M.process_picker()
         source = {
             name = 'Pick Process',
             items = items,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
             choose = function(_) end,
         },
     })
@@ -1107,6 +1275,8 @@ function M.executable_picker()
     return require('mini.pick').builtin.cli({ command = command }, {
         source = {
             name = 'Path to executable/dll',
+            match = M.smart_case_match,
+            show = M.smart_case_show,
             -- Replaces the attach_mappings behavior
             choose = function(_) end,
         },
@@ -1130,6 +1300,8 @@ function M.hurl_files_picker(opts)
             globs = globs,
             show_hidden = true,
             ignore_vcs = true,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     }, opts)
 end
@@ -1148,6 +1320,8 @@ function M.env_files_picker(opts)
             globs = globs,
             show_hidden = true,
             ignore_vcs = true,
+            match = M.smart_case_match,
+            show = M.smart_case_show,
         },
     }, opts)
 end

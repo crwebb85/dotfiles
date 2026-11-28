@@ -804,6 +804,7 @@ function M.setup_git_conflict()
 end
 
 function M.setup_mini_pick()
+    -- Note filetype of picker is `minipick`
     require('mini.pick').setup({
         -- Notes
         -- - Normal mode is not supported for search bar
@@ -964,19 +965,26 @@ function M.setup_mini_pick()
 
             paste = '<C-r>',
 
-            refine = '<C-Space>', -- Doesn't work
-            refine_marked = '<M-Space>', -- Doesn't work
+            --Used to be <C-Space> but that keymap doesn't work for me
+            --on windows
+            refine = '<M-5>',
+            --Used to be <M-Space> but that keymap doesn't work for me
+            --on windows
+            refine_marked = '<M-6>',
 
             scroll_down = '<C-f>',
             scroll_left = '<C-h>',
             scroll_right = '<C-l>',
             scroll_up = '<C-b>',
 
-            -- Clear <Esc> from stopping the picker so it drops into Normal mode
-            -- use <C-c> instead to exit the picker
+            -- Note: the prompt is not a buffer so going into normal mode while
+            -- typing the prompt does nothing so we don't lose anything by
+            -- using <Esc> for stop
+            -- Also can use <C-c> instead to exit the picker
             stop = '<Esc>',
 
-            toggle_info = '<S-Tab>',
+            --Note '<C-?>` doesn't work for some reason
+            toggle_info = '<S-Tab>', -- This is the help menu with keymaps
             toggle_preview = '<Tab>',
 
             --<C-o> lets you add globs to live_grep
