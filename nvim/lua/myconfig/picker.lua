@@ -112,6 +112,11 @@ end
 
 local H = {}
 
+---Is the tool executable
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3498
+---@param tool MyFindToolEnum | MyGrepToolEnum
+---@return boolean
 H.is_executable = function(tool)
     if tool == 'fallback' then return true end
     return vim.fn.executable(tool) == 1
@@ -120,6 +125,8 @@ end
 ---@alias MyFindToolEnum "rg"|'fd'|'git'|'fallback'
 
 ---Determines the default file search tool
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3503
 ---@return MyFindToolEnum
 H.files_get_tool = function()
     if H.is_executable('rg') then return 'rg' end
@@ -127,6 +134,25 @@ H.files_get_tool = function()
     if H.is_executable('git') then return 'git' end
     return 'fallback'
 end
+
+---@alias MyGrepToolEnum "rg"|'git'|'fallback'
+
+---Determines the default grep search tool
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3534
+---@return MyGrepToolEnum
+H.grep_get_tool = function()
+    if H.is_executable('rg') then return 'rg' end
+    if H.is_executable('git') then return 'git' end
+    return 'fallback'
+end
+
+---The default show function
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3242
+---@param buf_id number Identifier of target buffer.
+---@param items table Array of items to show.
+---@param query table Array of strings representing query.
 H.show_with_icons = function(buf_id, items, query)
     require('mini.pick').default_show(
         buf_id,
@@ -136,6 +162,25 @@ H.show_with_icons = function(buf_id, items, query)
     )
 end
 
+---Gets the config merging keys from mini.pick global config, buffer config, and input config
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L2047
+---@param config? table
+---@return table
+H.get_config = function(config)
+    return vim.tbl_deep_extend(
+        'force',
+        require('mini.pick').config,
+        vim.b.minipick_config or {},
+        config or {}
+    )
+end
+
+---Normalizes the path as a full_path
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3797
+---@param path string
+---@return string
 H.full_path = function(path)
     return (vim.fn.fnamemodify(path, ':p'):gsub('(.)/$', '%1'))
 end
@@ -145,6 +190,12 @@ if H.is_windows then
     end
 end
 
+---Checks if value is an array of the ref_type
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3643
+---@param x any
+---@param ref_type type
+---@return boolean
 H.is_array_of = function(x, ref_type)
     if not vim.islist(x) then return false end
     for i = 1, #x do
@@ -153,6 +204,11 @@ H.is_array_of = function(x, ref_type)
     return true
 end
 
+---Throttles the picker
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3595
+---@param querytick_ref number?
+---@return function
 H.poke_picker_throttle = function(querytick_ref)
     -- Allow calling this even if no picker is active
     if not require('mini.pick').is_picker_active() then
@@ -177,6 +233,12 @@ H.poke_picker_throttle = function(querytick_ref)
             )
     end
 end
+
+---Fallback file search that uses lua to search the dir instead of offloading
+---to a search tool like ripgrep
+---
+---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3520
+---@param cwd string
 H.files_fallback_items = function(cwd)
     local poke_picker = H.poke_picker_throttle()
     local f = function()
@@ -227,7 +289,62 @@ H.files_get_command = function(tool, rg_tool_opts)
             '--exclude-standard',
         }
     end
-    error([[Wrong 'tool' for `files` builtin.]])
+    error([[Wrong 'tool' for `files` builtin.]], 0)
+end
+
+---@alias MyGrepMethod 'regex' | 'plain'
+
+---Constructs the grep command
+---from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3541
+---@param tool MyGrepToolEnum
+---@param pattern string
+---@param globs string[]
+---@param method MyGrepMethod
+---@return string[] command as array of argument strings
+H.grep_get_command = function(tool, pattern, globs, method)
+    if tool == 'rg' then
+        local res = {
+            'rg',
+            '--column',
+            '--line-number',
+            '--no-heading',
+            '--field-match-separator',
+            '\\x00',
+            '--color=never',
+        }
+        table.insert(
+            res,
+            method == 'regex' and '--no-fixed-strings' or '--fixed-strings'
+        )
+        for _, g in ipairs(globs) do
+            table.insert(res, '--glob')
+            -- NOTE: no `*` as default is important to not "override" ignoring files
+            table.insert(res, g)
+        end
+        local case = vim.o.ignorecase
+                and (vim.o.smartcase and 'smart-case' or 'ignore-case')
+            or 'case-sensitive'
+        vim.list_extend(res, { '--' .. case, '--', pattern })
+        return res
+    end
+    if tool == 'git' then
+        local res = {
+            'git',
+            'grep',
+            '--column',
+            '--line-number',
+            '--null',
+            '--color=never',
+            '-e',
+            pattern,
+            '--',
+            unpack(globs),
+        }
+        if vim.o.ignorecase then table.insert(res, 6, '--ignore-case') end
+        if method == 'plain' then table.insert(res, 7, '--fixed-strings') end
+        return res
+    end
+    error([[Wrong 'tool' for `grep` builtin.]], 0)
 end
 
 ---@class EvaluatedRgToolOpts
@@ -245,13 +362,14 @@ end
 ---@field rg_tool_opts? RgToolOpts -- used to build rg command. Only used if tool is rg.
 
 --- Pick from files
+--- Modified from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L1331
 ---
 --- Lists all files recursively in all subdirectories. Tries to use one of the
---- CLI tools to create items (see |MiniPick-cli-tools|): `rg`, `fd`, `git`.
+--- CLI tools to create items (see |require('mini.pick')-cli-tools|): `rg`, `fd`, `git`.
 --- If none is present, uses fallback which utilizes |vim.fs.dir()|.
 ---
 --- To customize CLI tool search, either use tool's global configuration approach
---- or directly |MiniPick.builtin.cli()| with specific command.
+--- or directly |require('mini.pick').builtin.cli()| with specific command.
 ---
 ---@param local_opts? MyFindFilesLocalOpts
 ---   Possible fields:
@@ -262,11 +380,7 @@ M.files_with_glob = function(local_opts, opts)
     ---@type MyFindFilesLocalOpts
     local_opts = vim.tbl_deep_extend('force', { tool = nil }, local_opts or {})
     local tool = local_opts.tool or H.files_get_tool()
-    local config = vim.tbl_deep_extend(
-        'force',
-        require('mini.pick').config,
-        vim.b.minipick_config or {}
-    )
+    local config = H.get_config()
     local show = config.source.show or H.show_with_icons
     local default_opts =
         { source = { name = string.format('Files (%s)', tool), show = show } }
@@ -310,6 +424,120 @@ M.files_with_glob = function(local_opts, opts)
     }, opts)
 end
 
+--- Pick from pattern matches with live feedback
+--- Modified from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L1413
+---
+---
+--- Perform pattern matching treating prompt as pattern. Gives live feedback on
+--- which matches are found. Use |require('mini.pick')-actions-refine| to revert to regular
+--- matching. Use <C-o> to restrict search to files matching glob patterns.
+--- Use <C-e> to change pattern matching method. Tries to use one of the CLI
+--- tools to create items (see |require('mini.pick')-cli-tools|): `rg`, `git`. If none is
+--- present, error is thrown (for performance reasons).
+---
+---@param local_opts __pick_builtin_local_opts
+---   Possible fields:
+---   - <tool> `(string)` - which tool to use. One of "rg", "git".
+---     Default: whichever tool is present, trying in that same order.
+---   - __pick_builtin_grep_globs
+---     Use <C-o> custom mapping to add glob to the array. It uses |MiniInput.get()|
+---     (if enabled) to show input in |'winbar'| or |'statusline'| (depending of
+---     whether content is from bottom).
+---   - __pick_builtin_grep_method
+---     Use <C-e> custom mapping to add glob to the array.
+---@param opts __pick_builtin_opts
+M.grep_live = function(local_opts, opts)
+    local_opts = vim.tbl_extend(
+        'force',
+        { tool = nil, globs = {}, method = 'regex' },
+        local_opts or {}
+    )
+    local tool = local_opts.tool or H.grep_get_tool()
+    if tool == 'fallback' or not H.is_executable(tool) then
+        error('`grep_live` needs non-fallback executable tool.', 0)
+    end
+
+    local default_source =
+        { show = H.get_config().source.show or H.show_with_icons }
+    opts = vim.tbl_deep_extend('force', { source = default_source }, opts or {})
+    local globs = H.is_array_of(local_opts.globs, 'string') and local_opts.globs
+        or {}
+    local globs_suffix = #globs == 0 and ''
+        or (' | ' .. table.concat(globs, ', '))
+    local init_name = opts.source.name or 'Grep live'
+
+    ---@type MyGrepMethod
+    local method = local_opts.method
+    vim.validate(
+        'method',
+        method,
+        function(v) return vim.list_contains({ 'regex', 'plain' }, v) end,
+        "'regex', 'plain'"
+    )
+    local get_name = function()
+        return string.format(
+            '%s (%s %s%s)',
+            init_name,
+            tool,
+            method,
+            globs_suffix
+        )
+    end
+    opts.source.name = opts.source.name or get_name()
+
+    local cwd = H.full_path(opts.source.cwd or vim.fn.getcwd())
+    local set_items_opts, spawn_opts =
+        { do_match = false, querytick = require('mini.pick').get_querytick() },
+        { cwd = cwd }
+    local sys = { kill = function() end }
+    local match = function(_, _, query)
+        sys:kill()
+        if require('mini.pick').get_querytick() == set_items_opts.querytick then
+            return
+        end
+        if #query == 0 then
+            sys = { kill = function() end }
+            return require('mini.pick').set_picker_items({}, set_items_opts)
+        end
+
+        set_items_opts.querytick = require('mini.pick').get_querytick()
+        local command =
+            H.grep_get_command(tool, table.concat(query), globs, method)
+        sys = require('mini.pick').set_picker_items_from_cli(
+            command,
+            { set_items_opts = set_items_opts, spawn_opts = spawn_opts }
+        ) or { kill = function() end }
+    end
+
+    local ag = function()
+        table.insert(globs, H.user_input('Glob pattern', nil, 'file', 'window'))
+        globs_suffix = #globs == 0 and ''
+            or (' | ' .. table.concat(globs, ', '))
+        require('mini.pick').set_picker_opts({ source = { name = get_name() } })
+        require('mini.pick').set_picker_query(
+            require('mini.pick').get_picker_query() or {}
+        )
+    end
+    local sm = function()
+        method = method == 'regex' and 'plain' or 'regex'
+        require('mini.pick').set_picker_opts({ source = { name = get_name() } })
+        require('mini.pick').set_picker_query(
+            require('mini.pick').get_picker_query() or {}
+        )
+    end
+    local mappings = {
+        add_glob = { char = '<C-o>', func = ag },
+        switch_method = { char = '<C-e>', func = sm },
+    }
+
+    opts = vim.tbl_deep_extend(
+        'force',
+        opts,
+        { source = { items = {}, match = match }, mappings = mappings }
+    )
+    return require('mini.pick').start(opts)
+end
+
 ---This function was AI generated
 ---
 ---Override for require('mini.pick').default_match
@@ -343,7 +571,7 @@ end
 ---@return table|nil Depending on whether computation is synchronous (either `opts.sync`
 ---   is `true` or there is an active picker):
 ---   - If yes, array of `stritems` indexes matching the `query` (from best to worst).
----   - If no, `nil` is returned with |MiniPick.set_picker_match_inds()| used later.
+---   - If no, `nil` is returned with |require('mini.pick').set_picker_match_inds()| used later.
 function M.smart_case_match(stritems, inds, query, opts)
     local prompt = table.concat(query)
     local has_upper = prompt:match('%u') ~= nil
@@ -400,9 +628,9 @@ local mini_pick_smart_case_hl_ns_id =
 ---@param query table Array of strings representing query.
 ---@param opts table|nil Options. Possible fields:
 ---   - <show_icons> `(boolean)` - whether to show icons for entries recognized as
----     valid actually present paths on disk (see |MiniPick-source.items-common|),
+---     valid actually present paths on disk (see |require('mini.pick')-source.items-common|),
 ---     empty space otherwise. Tries to use `text` field as fallback for path.
----     Default: `false`. Note: |MiniPick.builtin| pickers showing file/directory
+---     Default: `false`. Note: |require('mini.pick').builtin| pickers showing file/directory
 ---     paths use `true` by default.
 ---   - <icons> `(table)` - table with fallback icons used if icon provider
 ---     does not itself supply default icons for category. Can have fields:
@@ -560,7 +788,7 @@ end
 
 function M.notes_grep_picker()
     local cwd = require('myconfig.utils.path').get_my_notes_dir()
-    require('mini.pick').builtin.grep_live(
+    M.grep_live(
         {
             globs = get_default_rg_ignore_globs(cwd),
         }, -- tool options
@@ -596,7 +824,7 @@ end
 
 function M.neovim_config_grep_files_picker()
     local cwd = require('myconfig.utils.path').get_nvim_config_dir()
-    require('mini.pick').builtin.grep_live({
+    M.grep_live({
         globs = get_default_rg_ignore_globs(cwd),
     }, {
         source = {
@@ -628,7 +856,7 @@ end
 
 function M.skeleton_grep_files_picker()
     local cwd = require('myconfig.utils.path').get_skeleton_dir()
-    require('mini.pick').builtin.grep_live({
+    M.grep_live({
         globs = get_default_rg_ignore_globs(cwd),
     }, {
         source = {
@@ -660,7 +888,7 @@ end
 
 function M.neovim_data_live_grep()
     local cwd = require('myconfig.utils.path').get_nvim_data_dir()
-    require('mini.pick').builtin.grep_live({
+    M.grep_live({
         globs = get_default_rg_ignore_globs(cwd),
     }, {
         source = {
@@ -708,7 +936,7 @@ function M.neovim_plugin_find_dir()
 end
 function M.neovim_plugin_live_grep()
     local cwd = require('myconfig.utils.path').get_nvim_plugins_dir()
-    require('mini.pick').builtin.grep_live({
+    M.grep_live({
         globs = get_default_rg_ignore_globs(cwd),
     }, {
         source = {
@@ -740,7 +968,7 @@ end
 
 function M.neovim_runtime_live_grep()
     local cwd = require('myconfig.utils.path').get_vimruntime_dir()
-    require('mini.pick').builtin.grep_live({
+    M.grep_live({
         globs = get_default_rg_ignore_globs(cwd),
     }, {
         source = {

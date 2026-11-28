@@ -1154,7 +1154,7 @@ function M.setup_mini_pick()
 
             schedule_picker_default_text(text)
         end
-        require('mini.pick').builtin.grep_live()
+        require('myconfig.picker').grep_live()
     end, {
         desc = 'mini.pick: live_grep',
     })
