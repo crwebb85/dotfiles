@@ -71,7 +71,12 @@ vim.o.tabstop = 4
 vim.o.softtabstop = 4
 vim.o.shiftwidth = 4
 vim.o.expandtab = true
-vim.o.smartindent = true
+-- smart indent doesn't work well with languages that have # as comments
+-- since smartindent considers those C macros (when # is the first character of
+-- the line) and won't indent them. Instead we will only enable it on specific file
+-- types (TODO add filetype plugins for C like languages that enables smartindent)
+-- Note: this option my get modified by the indent files $VIMRUNTIME\indent\<filetype>.vim
+vim.o.smartindent = false
 
 -------------------------------------------------------------------------------
 --- Spell
