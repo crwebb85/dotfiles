@@ -293,6 +293,7 @@ H.files_get_command = function(tool, rg_tool_opts)
 end
 
 ---@alias MyGrepMethod 'regex' | 'plain'
+---@alias MyCaseMethod 'smartcase' | 'ignorecase' |  'strictcase'
 
 ---Constructs the grep command
 ---from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3541
@@ -300,8 +301,9 @@ end
 ---@param pattern string
 ---@param globs string[]
 ---@param method MyGrepMethod
+---@param case_method MyCaseMethod
 ---@return string[] command as array of argument strings
-H.grep_get_command = function(tool, pattern, globs, method)
+H.grep_get_command = function(tool, pattern, globs, method, case_method)
     if tool == 'rg' then
         local res = {
             'rg',
@@ -321,10 +323,17 @@ H.grep_get_command = function(tool, pattern, globs, method)
             -- NOTE: no `*` as default is important to not "override" ignoring files
             table.insert(res, g)
         end
-        local case = vim.o.ignorecase
-                and (vim.o.smartcase and 'smart-case' or 'ignore-case')
-            or 'case-sensitive'
-        vim.list_extend(res, { '--' .. case, '--', pattern })
+        if case_method == 'ignorecase' then
+            vim.list_extend(res, { '--ignore-case' })
+        elseif case_method == 'strictcase' then
+            vim.list_extend(res, { '--case-sensitive' })
+        elseif case_method == 'smartcase' then
+            vim.list_extend(res, { '--smart-case' })
+        else
+            error('invalid case_method')
+        end
+
+        vim.list_extend(res, { '--', pattern })
         return res
     end
     if tool == 'git' then
@@ -340,7 +349,22 @@ H.grep_get_command = function(tool, pattern, globs, method)
             '--',
             unpack(globs),
         }
-        if vim.o.ignorecase then table.insert(res, 6, '--ignore-case') end
+
+        if case_method == 'ignorecase' then
+            table.insert(res, 6, '--ignore-case')
+        elseif case_method == 'strictcase' then
+            --don't need to add any arguments for this
+        elseif case_method == 'smartcase' then
+            if pattern:find('%u') ~= nil then
+                -- when smart case and pattern has capital letter switch to strictcase
+            else
+                -- when smart case and pattern has capital letter switch to ignore case
+                table.insert(res, 6, '--ignore-case')
+            end
+        else
+            error('invalid case_method')
+        end
+
         if method == 'plain' then table.insert(res, 7, '--fixed-strings') end
         return res
     end
@@ -449,7 +473,7 @@ end
 M.grep_live = function(local_opts, opts)
     local_opts = vim.tbl_extend(
         'force',
-        { tool = nil, globs = {}, method = 'regex' },
+        { tool = nil, globs = {}, method = 'regex', case_method = 'smartcase' },
         local_opts or {}
     )
     local tool = local_opts.tool or H.grep_get_tool()
@@ -458,6 +482,8 @@ M.grep_live = function(local_opts, opts)
     end
 
     local default_source =
+        --TODO create a better show that highlights the correct characters depending on
+        --method and case_method
         { show = H.get_config().source.show or H.show_with_icons }
     opts = vim.tbl_deep_extend('force', { source = default_source }, opts or {})
     local globs = H.is_array_of(local_opts.globs, 'string') and local_opts.globs
@@ -474,12 +500,26 @@ M.grep_live = function(local_opts, opts)
         function(v) return vim.list_contains({ 'regex', 'plain' }, v) end,
         "'regex', 'plain'"
     )
+
+    local case_method = local_opts.case_method
+    vim.validate(
+        'method',
+        case_method,
+        function(v)
+            return vim.list_contains(
+                { 'smartcase', 'ignorecase', 'strictcase' },
+                v
+            )
+        end,
+        "'smartcase', 'ignorecase', 'strictcase'"
+    )
     local get_name = function()
         return string.format(
-            '%s (%s %s%s)',
+            '%s (%s %s %s %s)',
             init_name,
             tool,
             method,
+            case_method,
             globs_suffix
         )
     end
@@ -501,8 +541,13 @@ M.grep_live = function(local_opts, opts)
         end
 
         set_items_opts.querytick = require('mini.pick').get_querytick()
-        local command =
-            H.grep_get_command(tool, table.concat(query), globs, method)
+        local command = H.grep_get_command(
+            tool,
+            table.concat(query),
+            globs,
+            method,
+            case_method
+        )
         sys = require('mini.pick').set_picker_items_from_cli(
             command,
             { set_items_opts = set_items_opts, spawn_opts = spawn_opts }
@@ -525,9 +570,28 @@ M.grep_live = function(local_opts, opts)
             require('mini.pick').get_picker_query() or {}
         )
     end
+
+    local cm = function()
+        --rotate through available options
+        if case_method == 'ignorecase' then
+            case_method = 'strictcase'
+        elseif case_method == 'strictcase' then
+            case_method = 'smartcase'
+        elseif case_method == 'smartcase' then
+            case_method = 'ignorecase'
+        else
+            case_method = 'smartcase'
+        end
+        require('mini.pick').set_picker_opts({ source = { name = get_name() } })
+        require('mini.pick').set_picker_query(
+            require('mini.pick').get_picker_query() or {}
+        )
+    end
+
     local mappings = {
         add_glob = { char = '<C-o>', func = ag },
         switch_method = { char = '<C-e>', func = sm },
+        switch_case_method = { char = '<M-e>', func = cm },
     }
 
     opts = vim.tbl_deep_extend(
