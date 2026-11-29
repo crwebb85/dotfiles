@@ -1,92 +1,26 @@
 local M = {}
 
--- local keymaps_picker = function(bufnr)
---     if bufnr == 0 then bufnr = vim.api.nvim_get_current_buf() end
---     local Pick = require('mini.pick')
---     -- Gather keymaps from all modes or filter for normal/visual as needed
---     local modes = { 'n', 'i', 'v', 'x', 's', 'o', 'c', 't' }
---     local items = {}
---     local seen = {}
---
---     for _, mode in ipairs(modes) do
---         for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do
---             if map.lhs ~= '' then
---                 local desc = map.desc or map.rhs or ''
---                 local formatted_lhs = map.lhs
---                     :gsub(string.char(9), '<TAB>')
---                     :gsub('', '<C-F>')
---                     :gsub(' ', '<Space>')
---                 local label = string.format(
---                     '[%s] %-15s : %s',
---                     mode,
---                     formatted_lhs,
---                     desc
---                 )
---                 if not seen[label] then
---                     seen[label] = true
---                     table.insert(items, {
---                         text = label,
---                         mode = mode,
---                         lhs = map.lhs,
---                         rhs = map.rhs,
---                         callback = map.callback,
---                         desc = map.desc,
---                     })
---                 end
---             end
---         end
---         for _, map in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do
---             if map.lhs ~= '' then
---                 local desc = map.desc or map.rhs or ''
---                 local formatted_lhs = map.lhs
---                     :gsub(string.char(9), '<TAB>')
---                     :gsub('', '<C-F>')
---                     :gsub(' ', '<Space>')
---                 local label = string.format(
---                     '[%s] %-15s : %s',
---                     mode,
---                     formatted_lhs,
---                     desc
---                 )
---                 if not seen[label] then
---                     seen[label] = true
---                     table.insert(items, {
---                         text = label,
---                         mode = mode,
---                         lhs = map.lhs,
---                         rhs = map.rhs,
---                         callback = map.callback,
---                         desc = map.desc,
---                     })
---                 end
---             end
---         end
---     end
---
---     Pick.start({
---         source = {
---             name = 'Keymaps',
---             items = items,
---             choose = function(item)
---                 if item.rhs and item.rhs ~= '' then
---                     -- Feed keys or execute the rhs command
---                     vim.api.nvim_feedkeys(
---                         vim.api.nvim_replace_termcodes(
---                             item.rhs,
---                             true,
---                             false,
---                             true
---                         ),
---                         'm',
---                         false
---                     )
---                 elseif item.callback then
---                     item.callback()
---                 end
---             end,
---         },
---     })
--- end
+---@class EvaluatedRgToolOpts
+---@field globs string[]
+---@field show_hidden boolean will show hidden files
+---@field ignore_vcs boolean won't use gitignore for determining file globs
+
+---@class RgToolOpts
+---@field globs? string[]|fun(local_opts, opts?: MyPickBuiltinOpts):string[]
+---@field show_hidden? boolean (default: false) will show hidden files
+---@field ignore_vcs? boolean (default: false) won't use gitignore for determining file globs
+
+---@class MyFindFilesLocalOpts
+---@field tool? MyFindToolEnum
+---@field rg_tool_opts? RgToolOpts -- used to build rg command. Only used if tool is rg.
+
+---MyPickBuiltinOpts is supposed to be equivalent to __pick_builtin_opts
+---but without being nullable
+---@alias MyPickBuiltinOpts  table
+
+---@alias MyGrepMethod 'regex' | 'plain'
+
+---@alias MyCaseMethod 'smartcase' | 'ignorecase' |  'strictcase'
 
 local default_rg_ignore_globs =
     { '!.git', '!venv', '!.venv', '!node_modules', '!bin/', '!obj/' }
@@ -292,9 +226,6 @@ H.files_get_command = function(tool, rg_tool_opts)
     error([[Wrong 'tool' for `files` builtin.]], 0)
 end
 
----@alias MyGrepMethod 'regex' | 'plain'
----@alias MyCaseMethod 'smartcase' | 'ignorecase' |  'strictcase'
-
 ---Constructs the grep command
 ---from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3541
 ---@param tool MyGrepToolEnum
@@ -371,20 +302,6 @@ H.grep_get_command = function(tool, pattern, globs, method, case_method)
     error([[Wrong 'tool' for `grep` builtin.]], 0)
 end
 
----@class EvaluatedRgToolOpts
----@field globs string[]
----@field show_hidden boolean will show hidden files
----@field ignore_vcs boolean won't use gitignore for determining file globs
-
----@class RgToolOpts
----@field globs? string[]|fun(local_opts, opts:__pick_builtin_opts):string[]
----@field show_hidden? boolean (default: false) will show hidden files
----@field ignore_vcs? boolean (default: false) won't use gitignore for determining file globs
-
----@class MyFindFilesLocalOpts
----@field tool? MyFindToolEnum
----@field rg_tool_opts? RgToolOpts -- used to build rg command. Only used if tool is rg.
-
 --- Pick from files
 --- Modified from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L1331
 ---
@@ -399,15 +316,21 @@ end
 ---   Possible fields:
 ---   - <tool> `(string)` - which tool to use. One of "rg", "fd", "git", "fallback".
 ---     Default: whichever tool is present, trying in that same order.
----@param opts? __pick_builtin_opts
+---@param opts? MyPickBuiltinOpts
 M.files_with_glob = function(local_opts, opts)
     ---@type MyFindFilesLocalOpts
     local_opts = vim.tbl_deep_extend('force', { tool = nil }, local_opts or {})
     local tool = local_opts.tool or H.files_get_tool()
-    local config = H.get_config()
-    local show = config.source.show or H.show_with_icons
-    local default_opts =
-        { source = { name = string.format('Files (%s)', tool), show = show } }
+
+    ---@type MyPickBuiltinOpts
+    local default_opts = {
+        source = {
+            name = string.format('Files (%s)', tool),
+            show = M.smart_case_show,
+            match = M.smart_case_match,
+        },
+    }
+
     opts = vim.tbl_deep_extend('force', default_opts, opts or {})
 
     local rg_tool_opts = local_opts.rg_tool_opts or {}
@@ -469,7 +392,7 @@ end
 ---     whether content is from bottom).
 ---   - __pick_builtin_grep_method
 ---     Use <C-e> custom mapping to add glob to the array.
----@param opts __pick_builtin_opts
+---@param opts? MyPickBuiltinOpts
 M.grep_live = function(local_opts, opts)
     local_opts = vim.tbl_extend(
         'force',
@@ -690,19 +613,8 @@ local mini_pick_smart_case_hl_ns_id =
 ---@param buf_id number Identifier of target buffer.
 ---@param items table Array of items to show.
 ---@param query table Array of strings representing query.
----@param opts table|nil Options. Possible fields:
----   - <show_icons> `(boolean)` - whether to show icons for entries recognized as
----     valid actually present paths on disk (see |require('mini.pick')-source.items-common|),
----     empty space otherwise. Tries to use `text` field as fallback for path.
----     Default: `false`. Note: |require('mini.pick').builtin| pickers showing file/directory
----     paths use `true` by default.
----   - <icons> `(table)` - table with fallback icons used if icon provider
----     does not itself supply default icons for category. Can have fields:
----       - <directory> `(string)` - icon for directory. Default: " ".
----       - <file> `(string)` - icon for file. Default: " ".
----       - <none> `(string)` - icon for non-valid path. Default: "  ".
-function M.smart_case_show(buf_id, items, query, opts)
-    require('mini.pick').default_show(buf_id, items, query, opts)
+function M.smart_case_show(buf_id, items, query)
+    H.show_with_icons(buf_id, items, query)
 
     local prompt = table.concat(query)
     if prompt == '' or prompt:match('%u') then return end
@@ -752,8 +664,6 @@ function M.files_picker()
         {
             source = {
                 name = 'Find Files',
-                match = M.smart_case_match,
-                show = M.smart_case_show,
             },
         }
     )
@@ -843,8 +753,6 @@ function M.notes_files_picker()
                 name = 'Find Files (Notes)',
                 -- Overrides the current working directory to just your notes directory
                 cwd = cwd,
-                match = M.smart_case_match,
-                show = M.smart_case_show,
             },
         }
     )
@@ -880,8 +788,6 @@ function M.neovim_config_find_files_picker()
         source = {
             name = 'Find Files (neovim config)',
             cwd = cwd,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     })
 end
@@ -912,8 +818,6 @@ function M.skeleton_find_files_picker()
         source = {
             name = 'Find Files (skeletons)',
             cwd = cwd,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     })
 end
@@ -944,8 +848,6 @@ function M.neovim_data_find_files()
         source = {
             name = 'Find Files (neovim data)',
             cwd = cwd,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     })
 end
@@ -976,8 +878,6 @@ function M.neovim_plugin_find_files()
         source = {
             name = 'Find Files (neovim plugin)',
             cwd = cwd,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     })
 end
@@ -1024,8 +924,6 @@ function M.neovim_runtime_find_files()
         source = {
             name = 'Find Files (neovim runtime)',
             cwd = cwd,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     })
 end
@@ -1578,7 +1476,7 @@ end
 -------------------------------------------------------------------------------
 ---hurl pickers
 
----@param opts? __pick_builtin_opts
+---@param opts? MyPickBuiltinOpts
 function M.hurl_files_picker(opts)
     opts = vim.tbl_deep_extend(
         'force',
@@ -1592,13 +1490,11 @@ function M.hurl_files_picker(opts)
             globs = globs,
             show_hidden = true,
             ignore_vcs = true,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     }, opts)
 end
 
----@param opts? __pick_builtin_opts
+---@param opts? MyPickBuiltinOpts
 function M.env_files_picker(opts)
     opts = vim.tbl_deep_extend(
         'force',
@@ -1612,8 +1508,6 @@ function M.env_files_picker(opts)
             globs = globs,
             show_hidden = true,
             ignore_vcs = true,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
         },
     }, opts)
 end
