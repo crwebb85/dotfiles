@@ -13,6 +13,12 @@ local M = {}
 ---@class MyFindFilesLocalOpts
 ---@field tool? MyFindToolEnum
 ---@field rg_tool_opts? RgToolOpts -- used to build rg command. Only used if tool is rg.
+---
+---@class MyGrepLiveLocalOpts
+---@field tool? MyGrepToolEnum
+---@field globs? string[]
+---@field method? MyGrepMethod
+---@field case_method? MyCaseMethod
 
 ---MyPickBuiltinOpts is supposed to be equivalent to __pick_builtin_opts
 ---but without being nullable
@@ -21,6 +27,10 @@ local M = {}
 ---@alias MyGrepMethod 'regex' | 'plain'
 
 ---@alias MyCaseMethod 'smartcase' | 'ignorecase' |  'strictcase'
+
+---@alias MyFindToolEnum "rg"|'fd'|'git'|'fallback'
+
+---@alias MyGrepToolEnum "rg"|'git'
 
 local default_rg_ignore_globs =
     { '!.git', '!venv', '!.venv', '!node_modules', '!bin/', '!obj/' }
@@ -46,39 +56,25 @@ end
 
 local H = {}
 
----Is the tool executable
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3498
----@param tool MyFindToolEnum | MyGrepToolEnum
----@return boolean
-H.is_executable = function(tool)
-    if tool == 'fallback' then return true end
-    return vim.fn.executable(tool) == 1
-end
-
----@alias MyFindToolEnum "rg"|'fd'|'git'|'fallback'
-
 ---Determines the default file search tool
 ---
 ---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3503
 ---@return MyFindToolEnum
 H.files_get_tool = function()
-    if H.is_executable('rg') then return 'rg' end
-    if H.is_executable('fd') then return 'fd' end
-    if H.is_executable('git') then return 'git' end
+    if vim.fn.executable('rg') == 1 then return 'rg' end
+    if vim.fn.executable('fd') == 1 then return 'fd' end
+    if vim.fn.executable('git') == 1 then return 'git' end
     return 'fallback'
 end
-
----@alias MyGrepToolEnum "rg"|'git'|'fallback'
 
 ---Determines the default grep search tool
 ---
 ---From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3534
----@return MyGrepToolEnum
+---@return MyGrepToolEnum?
 H.grep_get_tool = function()
-    if H.is_executable('rg') then return 'rg' end
-    if H.is_executable('git') then return 'git' end
-    return 'fallback'
+    if vim.fn.executable('rg') == 1 then return 'rg' end
+    if vim.fn.executable('git') == 1 then return 'git' end
+    return nil
 end
 
 ---The default show function
@@ -93,20 +89,6 @@ H.show_with_icons = function(buf_id, items, query)
         items,
         query,
         { show_icons = true }
-    )
-end
-
----Gets the config merging keys from mini.pick global config, buffer config, and input config
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L2047
----@param config? table
----@return table
-H.get_config = function(config)
-    return vim.tbl_deep_extend(
-        'force',
-        require('mini.pick').config,
-        vim.b.minipick_config or {},
-        config or {}
     )
 end
 
@@ -382,7 +364,7 @@ end
 --- tools to create items (see |require('mini.pick')-cli-tools|): `rg`, `git`. If none is
 --- present, error is thrown (for performance reasons).
 ---
----@param local_opts __pick_builtin_local_opts
+---@param local_opts MyGrepLiveLocalOpts
 ---   Possible fields:
 ---   - <tool> `(string)` - which tool to use. One of "rg", "git".
 ---     Default: whichever tool is present, trying in that same order.
@@ -394,29 +376,35 @@ end
 ---     Use <C-e> custom mapping to add glob to the array.
 ---@param opts? MyPickBuiltinOpts
 M.grep_live = function(local_opts, opts)
-    local_opts = vim.tbl_extend(
-        'force',
-        { tool = nil, globs = {}, method = 'regex', case_method = 'smartcase' },
-        local_opts or {}
-    )
+    local_opts = local_opts or {}
+
     local tool = local_opts.tool or H.grep_get_tool()
-    if tool == 'fallback' or not H.is_executable(tool) then
+    if tool == nil then
         error('`grep_live` needs non-fallback executable tool.', 0)
     end
+    vim.validate(
+        'tool',
+        tool,
+        function(v) return vim.list_contains({ 'rg', 'git' }, v) end,
+        "'rg', 'git'"
+    )
+    if vim.fn.executable(tool) ~= 1 then
+        error('`grep_live` needs an executable tool.', 0)
+    end
 
-    local default_source =
-        --TODO create a better show that highlights the correct characters depending on
-        --method and case_method
-        { show = H.get_config().source.show or H.show_with_icons }
-    opts = vim.tbl_deep_extend('force', { source = default_source }, opts or {})
-    local globs = H.is_array_of(local_opts.globs, 'string') and local_opts.globs
-        or {}
+    local globs = local_opts.globs or {}
+    vim.validate(
+        'globs',
+        globs,
+        function(v) return H.is_array_of(v, 'string') end,
+        'must be list of strings'
+    )
+
     local globs_suffix = #globs == 0 and ''
         or (' | ' .. table.concat(globs, ', '))
-    local init_name = opts.source.name or 'Grep live'
 
     ---@type MyGrepMethod
-    local method = local_opts.method
+    local method = local_opts.method or 'regex'
     vim.validate(
         'method',
         method,
@@ -424,9 +412,10 @@ M.grep_live = function(local_opts, opts)
         "'regex', 'plain'"
     )
 
-    local case_method = local_opts.case_method
+    ---@type MyCaseMethod
+    local case_method = local_opts.case_method or 'smartcase'
     vim.validate(
-        'method',
+        'case_method',
         case_method,
         function(v)
             return vim.list_contains(
@@ -436,6 +425,9 @@ M.grep_live = function(local_opts, opts)
         end,
         "'smartcase', 'ignorecase', 'strictcase'"
     )
+
+    opts = opts or {}
+    local init_name = opts.source and opts.source.name or 'Grep live'
     local get_name = function()
         return string.format(
             '%s (%s %s %s %s)',
@@ -446,9 +438,8 @@ M.grep_live = function(local_opts, opts)
             globs_suffix
         )
     end
-    opts.source.name = opts.source.name or get_name()
 
-    local cwd = H.full_path(opts.source.cwd or vim.fn.getcwd())
+    local cwd = H.full_path(opts.source and opts.source.cwd or vim.fn.getcwd())
     local set_items_opts, spawn_opts =
         { do_match = false, querytick = require('mini.pick').get_querytick() },
         { cwd = cwd }
@@ -517,11 +508,15 @@ M.grep_live = function(local_opts, opts)
         switch_case_method = { char = '<M-e>', func = cm },
     }
 
-    opts = vim.tbl_deep_extend(
-        'force',
-        opts,
-        { source = { items = {}, match = match }, mappings = mappings }
-    )
+    opts = vim.tbl_deep_extend('force', opts, {
+        source = {
+            items = {},
+            match = match,
+            show = H.show_with_icons,
+            name = get_name(),
+        },
+        mappings = mappings,
+    })
     return require('mini.pick').start(opts)
 end
 
