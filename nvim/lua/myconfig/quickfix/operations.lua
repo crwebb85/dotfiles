@@ -16,6 +16,11 @@ local M = {}
 ---@field mode 'buffer'
 ---@field range? EntriesRange
 
+---@class SortByLoctionListEntriesOpts
+---the window number or the |window-ID| the list is for. When {win} is zero
+---the current window's location list is used. When nil the quickfix list is used.
+---@field filewin? integer
+
 ---@class ExpandMultilineTextListEntriesOpts
 ---the window number or the |window-ID| the list is for. When {win} is zero
 ---the current window's location list is used. When nil the quickfix list is used.
@@ -67,6 +72,17 @@ function M.dedupe(opts)
     --
     --Note3: by using bar in commands like `:QFLspDiagnostics | QFRemoveDuplicateBuffers`
     --that might not be an issue
+    api.set_list(opts.filewin, 'u', { items = entries })
+end
+
+---Sorts the quickfix entries (in place) by the
+---filename, lnum, and col
+---@param opts SortByLoctionListEntriesOpts
+function M.sort_by_position(opts)
+    local entries = api.get_list_entries({ filewin = opts.filewin })
+    require('myconfig.quickfix.entries').sort_quickfix_entries_by_position(
+        entries or {}
+    )
     api.set_list(opts.filewin, 'u', { items = entries })
 end
 
@@ -163,7 +179,7 @@ function M.copy_list(from_list_selector, to_list_selector, opts)
 end
 
 ---Note: I can never remember what marks work
----in commands versus in keymaps so Im going to make it
+---in commands versus in keymaps so I'm going to make it
 ---easy on myself and say this function is only intended to
 ---be used to from within usercommands
 ---@param opts? GetListEntriesOpts
