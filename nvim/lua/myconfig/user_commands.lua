@@ -582,6 +582,26 @@ vim.api.nvim_create_user_command(
     }
 )
 
+vim.api.nvim_create_user_command('LocSortPosition', function(_)
+    local filewinid =
+        require('myconfig.quickfix').api.determine_filewinid_for_user_command(0)
+    require('myconfig.quickfix').operations.sort_by_position({
+        filewin = filewinid,
+    })
+end, {
+    desc = 'Sorts the loc list by entry bufname and position',
+    bar = true,
+})
+
+vim.api.nvim_create_user_command(
+    'QFSortPosition',
+    function(_) require('myconfig.quickfix').operations.sort_by_position({}) end,
+    {
+        desc = 'Sorts the quickfix list by entry bufname and position',
+        bar = true,
+    }
+)
+
 vim.api.nvim_create_user_command(
     'QFFilterValid',
     function(params)

@@ -36,11 +36,75 @@ function M.dedupe(opts)
     end
 end
 
+---Sorts the quickfix entries (in place) by the
+---buffer name (fallback to filename or module), lnum, col, end_lnum, end_col,
+---and text
+---@param entries vim.quickfix.entry[]
+function M.sort_quickfix_entries_by_position(entries)
+    table.sort(entries, function(a, b)
+        -- Get the filename from the buffer number,
+        local name_a = a.bufnr > 0
+                and vim.api.nvim_buf_is_valid(a.bufnr)
+                and vim.fn.bufname(a.bufnr)
+            or a.filename --Note: filename is nil if bufnr is valid
+        local name_b = b.bufnr > 0
+                and vim.api.nvim_buf_is_valid(b.bufnr)
+                and vim.fn.bufname(b.bufnr)
+            or b.filename --Note: filename is nil if bufnr is valid
+
+        if name_a ~= nil then
+            --TODO normalize name_a
+        else
+            -- fall back to module name if needed
+            name_a = a.module or ''
+        end
+
+        if name_b ~= nil then
+            --TODO normalize name_b
+        else
+            -- fall back to module name if needed
+            name_b = b.module or ''
+        end
+
+        if name_a ~= name_b then return name_a < name_b end
+
+        -- Tie-breaker 1: start line number
+        local lnum_a = a.lnum or 0
+        local lnum_b = b.lnum or 0
+        if lnum_a ~= lnum_b then return lnum_a < lnum_b end
+
+        -- Tie-breaker 2: start col
+        local col_a = a.col or 0
+        local col_b = b.col or 0
+        if col_a ~= col_b then return col_a < col_b end
+
+        -- Tie-breaker 3: end line number
+        local end_lnum_a = a.end_lnum or 0
+        local end_lnum_b = b.end_lnum or 0
+        if end_lnum_a ~= end_lnum_b then
+            -- we use greater than here so the we list larger ranges first
+            -- if they start on the same lnum
+            return end_lnum_a > end_lnum_b
+        end
+
+        -- Tie-breaker 4: end col
+        local end_col_a = a.end_col or 0
+        local end_col_b = b.end_col or 0
+        if end_col_a ~= end_col_b then
+            -- we use greater than here so the we list larger ranges first
+            -- if they start on the same lnum
+            return end_col_a > end_col_b
+        end
+
+        -- Tie-breaker 5: text
+        return a.text < b.text
+    end)
+end
+
 ---@class FilterEntriesOpts
 ---@field entries vim.quickfix.entry[]
----the window number or the |window-ID| the list is for. When {win} is zero
----the current window's location list is used. When nil the quickfix list is used.
----@field filter fun(entry: vim.quickfix.entry): boolean run on each entry. If true the entry will be kept.
+---Run on each entry. If true the entry will be kept.
+---@field filter fun(entry: vim.quickfix.entry): boolean
 
 ---Filters out the entries based on if they are valid or not
 ---@param opts FilterEntriesOpts
@@ -58,7 +122,7 @@ function M.expand_multiline_text_entries(entries)
             type(entry.user_data) == 'table'
             and entry.user_data.is_multiline_display
         then
-            --skip existing multiline dipslayed entries because we will
+            --skip existing multiline displayed entries because we will
             --regenerate them
         elseif entry.text and string.find(entry.text, '\n') ~= nil then
             table.insert(expanded_entries, entry)
