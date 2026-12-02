@@ -1638,7 +1638,7 @@ vim.api.nvim_create_user_command('Hurl', function(params)
         -- find hurl path (fuzzy picker)
         -- then find env path (fuzzy picker)
         --
-        local hurl_file = require('myconfig.picker').hurl_files_picker({
+        local hurl_file = require('myconfig.picker.pickers').hurl_files_picker({
             source = {
                 name = 'Path to hurl file',
                 choose = function(_) end,
@@ -1655,7 +1655,7 @@ vim.api.nvim_create_user_command('Hurl', function(params)
         args.hurl_path = vim.fs.abspath(hurl_file)
     end
     if args.env_path == nil then
-        local env_file = require('myconfig.picker').env_files_picker({
+        local env_file = require('myconfig.picker.pickers').env_files_picker({
             source = {
                 name = 'Path to env file',
                 default_items = { '' },

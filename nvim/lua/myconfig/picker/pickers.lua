@@ -1,36 +1,5 @@
+local H = require('myconfig.picker.helper')
 local M = {}
-
----@class EvaluatedRgToolOpts
----@field globs string[]
----@field show_hidden boolean will show hidden files
----@field ignore_vcs boolean won't use gitignore for determining file globs
-
----@class RgToolOpts
----@field globs? string[]|fun(local_opts, opts?: MyPickBuiltinOpts):string[]
----@field show_hidden? boolean (default: false) will show hidden files
----@field ignore_vcs? boolean (default: false) won't use gitignore for determining file globs
-
----@class MyFindFilesLocalOpts
----@field tool? MyFindToolEnum
----@field rg_tool_opts? RgToolOpts -- used to build rg command. Only used if tool is rg.
----
----@class MyGrepLiveLocalOpts
----@field tool? MyGrepToolEnum
----@field globs? string[]
----@field method? MyGrepMethod
----@field case_method? MyCaseMethod
-
----MyPickBuiltinOpts is supposed to be equivalent to __pick_builtin_opts
----but without being nullable
----@alias MyPickBuiltinOpts  table
-
----@alias MyGrepMethod 'regex' | 'plain'
-
----@alias MyCaseMethod 'smartcase' | 'ignorecase' |  'strictcase'
-
----@alias MyFindToolEnum "rg"|'fd'|'git'|'fallback'
-
----@alias MyGrepToolEnum "rg"|'git'
 
 local default_rg_ignore_globs =
     { '!.git', '!venv', '!.venv', '!node_modules', '!bin/', '!obj/' }
@@ -47,241 +16,6 @@ local function get_default_rg_ignore_globs(cwd)
         })
     end
     return rg_ignore_globs
-end
-
--------------------------------------------------------------------------------
----Custom files picker that allows me to add custom globs to the command
----when the command tool is rg
----Copied and modified from https://github.com/nvim-mini/mini.pick/blob/9368112b7cafb61d837bed55fc6f40e55df53fa0/lua/mini/pick.lua
-
-local H = {}
-
----Determines the default file search tool
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3503
----@return MyFindToolEnum
-H.files_get_tool = function()
-    if vim.fn.executable('rg') == 1 then return 'rg' end
-    if vim.fn.executable('fd') == 1 then return 'fd' end
-    if vim.fn.executable('git') == 1 then return 'git' end
-    return 'fallback'
-end
-
----Determines the default grep search tool
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3534
----@return MyGrepToolEnum?
-H.grep_get_tool = function()
-    if vim.fn.executable('rg') == 1 then return 'rg' end
-    if vim.fn.executable('git') == 1 then return 'git' end
-    return nil
-end
-
----The default show function
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3242
----@param buf_id number Identifier of target buffer.
----@param items table Array of items to show.
----@param query table Array of strings representing query.
-H.show_with_icons = function(buf_id, items, query)
-    require('mini.pick').default_show(
-        buf_id,
-        items,
-        query,
-        { show_icons = true }
-    )
-end
-
----Normalizes the path as a full_path
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3797
----@param path string
----@return string
-H.full_path = function(path)
-    return (vim.fn.fnamemodify(path, ':p'):gsub('(.)/$', '%1'))
-end
-if H.is_windows then
-    H.full_path = function(path)
-        return (vim.fn.fnamemodify(path, ':p'):gsub('(.)[\\/]$', '%1'))
-    end
-end
-
----Checks if value is an array of the ref_type
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3643
----@param x any
----@param ref_type type
----@return boolean
-H.is_array_of = function(x, ref_type)
-    if not vim.islist(x) then return false end
-    for i = 1, #x do
-        if type(x[i]) ~= ref_type then return false end
-    end
-    return true
-end
-
----Throttles the picker
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3595
----@param querytick_ref number?
----@return function
-H.poke_picker_throttle = function(querytick_ref)
-    -- Allow calling this even if no picker is active
-    if not require('mini.pick').is_picker_active() then
-        return function() return true end
-    end
-
-    local latest_time, dont_check_querytick =
-        vim.uv.hrtime(), querytick_ref == nil
-    local threshold = 1000000
-        * require('mini.pick').get_picker_opts().delay.async
-    local hrtime = vim.uv.hrtime
-    local poke_is_picker_active = require('mini.pick').poke_is_picker_active
-    return function()
-        local now = hrtime()
-        if (now - latest_time) < threshold then return true end
-        latest_time = now
-        -- Return positive if picker is active and no query updates (if asked)
-        return poke_is_picker_active()
-            and (
-                dont_check_querytick
-                or querytick_ref == require('mini.pick').get_querytick()
-            )
-    end
-end
-
----Fallback file search that uses lua to search the dir instead of offloading
----to a search tool like ripgrep
----
----From https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3520
----@param cwd string
-H.files_fallback_items = function(cwd)
-    local poke_picker = H.poke_picker_throttle()
-    local f = function()
-        local items = {}
-        for path, path_type in vim.fs.dir(cwd, { depth = math.huge }) do
-            if not poke_picker() then return end
-            if
-                path_type == 'file'
-                and H.is_file_text(string.format('%s/%s', cwd, path))
-            then
-                table.insert(items, path)
-            end
-        end
-        require('mini.pick').set_picker_items(items)
-    end
-
-    vim.schedule(coroutine.wrap(f))
-end
-
----Gets the command for the tool
----@param tool MyFindToolEnum
----@param rg_tool_opts EvaluatedRgToolOpts
----@return string[]
-H.files_get_command = function(tool, rg_tool_opts)
-    if tool == 'rg' then
-        local command = { 'rg', '--files', '--color=never' }
-        if rg_tool_opts.show_hidden then table.insert(command, '--hidden') end
-
-        if rg_tool_opts.ignore_vcs then
-            table.insert(command, '--ignore-vcs')
-        end
-        for _, g in ipairs(rg_tool_opts.globs) do
-            table.insert(command, '--glob')
-            -- NOTE: no `*` as default is important to not "override" ignoring files
-            table.insert(command, g)
-        end
-        return command
-    end
-    if tool == 'fd' then return { 'fd', '--type=f', '--color=never' } end
-    if tool == 'git' then
-        return {
-            'git',
-            '-c',
-            'core.quotepath=false',
-            'ls-files',
-            '--cached',
-            '--others',
-            '--exclude-standard',
-        }
-    end
-    error([[Wrong 'tool' for `files` builtin.]], 0)
-end
-
----Constructs the grep command
----from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L3541
----@param tool MyGrepToolEnum
----@param pattern string
----@param globs string[]
----@param method MyGrepMethod
----@param case_method MyCaseMethod
----@return string[] command as array of argument strings
-H.grep_get_command = function(tool, pattern, globs, method, case_method)
-    if tool == 'rg' then
-        local res = {
-            'rg',
-            '--column',
-            '--line-number',
-            '--no-heading',
-            '--field-match-separator',
-            '\\x00',
-            '--color=never',
-        }
-        table.insert(
-            res,
-            method == 'regex' and '--no-fixed-strings' or '--fixed-strings'
-        )
-        for _, g in ipairs(globs) do
-            table.insert(res, '--glob')
-            -- NOTE: no `*` as default is important to not "override" ignoring files
-            table.insert(res, g)
-        end
-        if case_method == 'ignorecase' then
-            vim.list_extend(res, { '--ignore-case' })
-        elseif case_method == 'strictcase' then
-            vim.list_extend(res, { '--case-sensitive' })
-        elseif case_method == 'smartcase' then
-            vim.list_extend(res, { '--smart-case' })
-        else
-            error('invalid case_method')
-        end
-
-        vim.list_extend(res, { '--', pattern })
-        return res
-    end
-    if tool == 'git' then
-        local res = {
-            'git',
-            'grep',
-            '--column',
-            '--line-number',
-            '--null',
-            '--color=never',
-            '-e',
-            pattern,
-            '--',
-            unpack(globs),
-        }
-
-        if case_method == 'ignorecase' then
-            table.insert(res, 6, '--ignore-case')
-        elseif case_method == 'strictcase' then
-            --don't need to add any arguments for this
-        elseif case_method == 'smartcase' then
-            if pattern:find('%u') ~= nil then
-                -- when smart case and pattern has capital letter switch to strictcase
-            else
-                -- when smart case and pattern has capital letter switch to ignore case
-                table.insert(res, 6, '--ignore-case')
-            end
-        else
-            error('invalid case_method')
-        end
-
-        if method == 'plain' then table.insert(res, 7, '--fixed-strings') end
-        return res
-    end
-    error([[Wrong 'tool' for `grep` builtin.]], 0)
 end
 
 --- Pick from files
@@ -308,8 +42,8 @@ M.files_with_glob = function(local_opts, opts)
     local default_opts = {
         source = {
             name = string.format('Files (%s)', tool),
-            show = M.smart_case_show,
-            match = M.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
+            match = H.smart_case_match,
         },
     }
 
@@ -468,6 +202,18 @@ M.grep_live = function(local_opts, opts)
         ) or { kill = function() end }
     end
 
+    local show = function(buf_id, items, query)
+        local match_type = 'exact'
+
+        if method == 'regex' then match_type = 'regex' end
+
+        return H.my_show(buf_id, items, query, {
+            show_icons = true,
+            case_method = case_method,
+            match_type = match_type,
+        })
+    end
+
     local ag = function()
         table.insert(globs, H.user_input('Glob pattern', nil, 'file', 'window'))
         globs_suffix = #globs == 0 and ''
@@ -512,7 +258,7 @@ M.grep_live = function(local_opts, opts)
         source = {
             items = {},
             match = match,
-            show = H.show_with_icons,
+            show = show,
             name = get_name(),
         },
         mappings = mappings,
@@ -520,134 +266,8 @@ M.grep_live = function(local_opts, opts)
     return require('mini.pick').start(opts)
 end
 
----This function was AI generated
----
----Override for require('mini.pick').default_match
----
----Note: use this for any picker that calculates the item list once
----(aka don't use for grep_live because that one filters live using ripgrep
----rerunning ripgrep on each change to the prompt)
----
----Behaves like the default_match except fuzzy match always
----uses smart case matching. The normal default match would only smart match
----when
----```lua
----     vim.o.ignorecase = true
----     vim.o.smartcase = true
----```
----but I don't like those combination of options outside of my pickers so I had
----to override this.
----
----Note: This is meant to be paired with my M.smart_case_show
----so that capital letters matched by this M.smart_case_match also
----get highlighted in the picker list
----
----@param stritems table Array of all stritems.
----@param inds table Array of `stritems` indexes to match. All of them should point
----   at string elements of `stritems`. No check is done for performance reasons.
----@param query table Array of strings.
----@param opts table|nil Options. Possible fields:
----   - <sync> `(boolean)` - Whether to match synchronously. Default: `false`.
----   - <preserve_order> `(boolean)` - Whether to skip sort step. Default: `false`.
----
----@return table|nil Depending on whether computation is synchronous (either `opts.sync`
----   is `true` or there is an active picker):
----   - If yes, array of `stritems` indexes matching the `query` (from best to worst).
----   - If no, `nil` is returned with |require('mini.pick').set_picker_match_inds()| used later.
-function M.smart_case_match(stritems, inds, query, opts)
-    local prompt = table.concat(query)
-    local has_upper = prompt:match('%u') ~= nil
-
-    if has_upper then
-        return require('mini.pick').default_match(stritems, inds, query, opts)
-    end
-
-    local lower_items = {}
-    for i, s in ipairs(stritems) do
-        lower_items[i] = s:lower()
-    end
-
-    local lower_query = {}
-    for i, ch in ipairs(query) do
-        lower_query[i] = ch:lower()
-    end
-
-    return require('mini.pick').default_match(
-        lower_items,
-        inds,
-        lower_query,
-        opts
-    )
-end
-local function find_fuzzy_positions(str, query_chars)
-    local positions = {}
-    local pos = 1
-    for _, ch in ipairs(query_chars) do
-        -- Skip mini.pick special prefix/suffix tokens
-        if ch ~= "'" and ch ~= '^' and ch ~= '$' and ch ~= '*' then
-            local found = str:find(ch, pos, true)
-            if not found then return {} end
-            table.insert(positions, found)
-            pos = found + 1
-        end
-    end
-    return positions
-end
-
-local mini_pick_smart_case_hl_ns_id =
-    vim.api.nvim_create_namespace('mini_pick_smart_case_hl')
-
----This function was AI generated
----Note: use this for any picker that uses my M.smart_case_match
----
----Override for require('mini.pick').default_show
----that is meant to be paired with my M.smart_case_match
----so that capital letters matched by M.smart_case_match also
----get highlighted in the picker list
----
----@param buf_id number Identifier of target buffer.
----@param items table Array of items to show.
----@param query table Array of strings representing query.
-function M.smart_case_show(buf_id, items, query)
-    H.show_with_icons(buf_id, items, query)
-
-    local prompt = table.concat(query)
-    if prompt == '' or prompt:match('%u') then return end
-
-    vim.api.nvim_buf_clear_namespace(
-        buf_id,
-        mini_pick_smart_case_hl_ns_id,
-        0,
-        -1
-    )
-
-    local lower_query = {}
-    for i, ch in ipairs(query) do
-        lower_query[i] = ch:lower()
-    end
-
-    local lines = vim.api.nvim_buf_get_lines(buf_id, 0, -1, false)
-    for line_idx, line in ipairs(lines) do
-        local positions = find_fuzzy_positions(line:lower(), lower_query)
-        for _, col in ipairs(positions) do
-            vim.api.nvim_buf_set_extmark(
-                buf_id,
-                mini_pick_smart_case_hl_ns_id,
-                line_idx - 1,
-                col - 1,
-                {
-                    end_col = col,
-                    hl_group = 'MiniPickMatchRanges',
-                    priority = 200,
-                }
-            )
-        end
-    end
-end
-
 -------------------------------------------------------------------------------
 --- Pick files
-
 function M.files_picker()
     M.files_with_glob(
         {
@@ -684,8 +304,8 @@ function M.harpoon_picker()
         source = {
             name = 'Harpoon',
             items = file_paths,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
         },
     })
 end
@@ -700,8 +320,8 @@ function M.projects_picker()
         source = {
             name = 'My Projects',
             items = project_paths,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
         },
 
         -- mappings = {
@@ -720,8 +340,8 @@ function M.pocs_picker()
         source = {
             name = 'My Projects',
             items = require('myconfig.utils.path').get_poc_paths(),
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -882,8 +502,8 @@ function M.neovim_plugin_find_dir()
         source = {
             name = 'Plugin Directories',
             items = require('myconfig.utils.path').list_nvim_plugin_dirs(),
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -1036,8 +656,8 @@ function M.yaml_schema()
                 }
                 set_schema(bufnr, schema)
             end,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
         },
     })
 end
@@ -1366,8 +986,8 @@ function M.media_files()
     require('mini.pick').builtin.cli({ command = command }, {
         source = {
             name = 'Media Files',
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
             -- Replaces the attach_mappings behavior
             choose = function(item)
                 if item and item ~= '' then
@@ -1427,8 +1047,8 @@ function M.process_picker()
         source = {
             name = 'Pick Process',
             items = items,
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
             choose = function(_) end,
         },
     })
@@ -1460,8 +1080,8 @@ function M.executable_picker()
     return require('mini.pick').builtin.cli({ command = command }, {
         source = {
             name = 'Path to executable/dll',
-            match = M.smart_case_match,
-            show = M.smart_case_show,
+            match = H.smart_case_match,
+            show = H.my_dynamic_smartcase_show,
             -- Replaces the attach_mappings behavior
             choose = function(_) end,
         },
