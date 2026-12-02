@@ -1136,7 +1136,7 @@ function M.setup_mini_pick()
 
             schedule_picker_default_text(text)
         end
-        require('myconfig.picker').files_picker()
+        require('myconfig.picker.pickers').files_picker()
     end, {
         desc = 'mini.pick: find files',
     })
@@ -1154,7 +1154,7 @@ function M.setup_mini_pick()
 
             schedule_picker_default_text(text)
         end
-        require('myconfig.picker').grep_live()
+        require('myconfig.picker.pickers').grep_live({})
     end, {
         desc = 'mini.pick: live_grep',
     })
@@ -1271,7 +1271,7 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fe',
-        function() require('myconfig.picker').harpoon_picker() end,
+        function() require('myconfig.picker.pickers').harpoon_picker() end,
         {
             desc = 'mini.pick: harpoon',
         }
@@ -1280,7 +1280,7 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fzp',
-        function() require('myconfig.picker').projects_picker() end,
+        function() require('myconfig.picker.pickers').projects_picker() end,
         {
             desc = 'mini.pick: find project directory',
         }
@@ -1289,7 +1289,7 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fzc',
-        function() require('myconfig.picker').pocs_picker() end,
+        function() require('myconfig.picker.pickers').pocs_picker() end,
         {
             desc = 'mini.pick: find poc directory',
         }
@@ -1298,7 +1298,7 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fnf',
-        function() require('myconfig.picker').notes_files_picker() end,
+        function() require('myconfig.picker.pickers').notes_files_picker() end,
         {
             desc = 'mini.pick: find files in note directory ',
         }
@@ -1306,7 +1306,7 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fng',
-        function() require('myconfig.picker').notes_grep_picker() end,
+        function() require('myconfig.picker.pickers').notes_grep_picker() end,
         {
             desc = 'mini.pick: grep files in note directory ',
         }
@@ -1315,7 +1315,9 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fzz',
-        function() require('myconfig.picker').skeleton_find_files_picker() end,
+        function()
+            require('myconfig.picker.pickers').skeleton_find_files_picker()
+        end,
         {
             desc = 'mini.pick: find skeletons (file templates) ',
         }
@@ -1324,65 +1326,66 @@ function M.setup_mini_pick()
     vim.keymap.set(
         { 'n' },
         '<leader>fs',
-        function() require('myconfig.picker').luasnip_picker() end,
+        function() require('myconfig.picker.pickers').luasnip_picker() end,
         {
             desc = 'mini.pick Luasnip: Select a snippet',
         }
     )
 
     require('mini.pick').registry.harpoon =
-        require('myconfig.picker').harpoon_picker
+        require('myconfig.picker.pickers').harpoon_picker
 
     require('mini.pick').registry.projects =
-        require('myconfig.picker').projects_picker
+        require('myconfig.picker.pickers').projects_picker
 
-    require('mini.pick').registry.poc = require('myconfig.picker').pocs_picker
+    require('mini.pick').registry.poc =
+        require('myconfig.picker.pickers').pocs_picker
 
     require('mini.pick').registry.notes_find_files =
-        require('myconfig.picker').notes_files_picker
+        require('myconfig.picker.pickers').notes_files_picker
     require('mini.pick').registry.notes_live_grep =
-        require('myconfig.picker').notes_grep_picker
+        require('myconfig.picker.pickers').notes_grep_picker
 
     require('mini.pick').registry.neovim_config_find_files =
-        require('myconfig.picker').neovim_config_find_files_picker
+        require('myconfig.picker.pickers').neovim_config_find_files_picker
     require('mini.pick').registry.neovim_config_live_grep =
-        require('myconfig.picker').neovim_config_grep_files_picker
+        require('myconfig.picker.pickers').neovim_config_grep_files_picker
 
     require('mini.pick').registry.skeleton_find_files =
-        require('myconfig.picker').skeleton_find_files_picker
+        require('myconfig.picker.pickers').skeleton_find_files_picker
     require('mini.pick').registry.skeleton_live_grep =
-        require('myconfig.picker').skeleton_grep_files_picker
+        require('myconfig.picker.pickers').skeleton_grep_files_picker
 
     require('mini.pick').registry.neovim_data_find_files =
-        require('myconfig.picker').neovim_data_find_files
+        require('myconfig.picker.pickers').neovim_data_find_files
     require('mini.pick').registry.neovim_data_live_grep =
-        require('myconfig.picker').neovim_data_live_grep
+        require('myconfig.picker.pickers').neovim_data_live_grep
 
     require('mini.pick').registry.neovim_plugin_find_files =
-        require('myconfig.picker').neovim_plugin_find_files
+        require('myconfig.picker.pickers').neovim_plugin_find_files
     require('mini.pick').registry.neovim_plugin_find_dir =
-        require('myconfig.picker').neovim_plugin_find_dir
+        require('myconfig.picker.pickers').neovim_plugin_find_dir
     require('mini.pick').registry.neovim_plugin_live_grep =
-        require('myconfig.picker').neovim_plugin_live_grep
+        require('myconfig.picker.pickers').neovim_plugin_live_grep
 
     require('mini.pick').registry.neovim_runtime_find_files =
-        require('myconfig.picker').neovim_runtime_find_files
+        require('myconfig.picker.pickers').neovim_runtime_find_files
     require('mini.pick').registry.neovim_runtime_live_grep =
-        require('myconfig.picker').neovim_runtime_live_grep
+        require('myconfig.picker.pickers').neovim_runtime_live_grep
 
     require('mini.pick').registry.yaml_schema =
-        require('myconfig.picker').yaml_schema
+        require('myconfig.picker.pickers').yaml_schema
 
     require('mini.pick').registry.luasnip =
-        require('myconfig.picker').luasnip_picker
+        require('myconfig.picker.pickers').luasnip_picker
 
     require('mini.pick').registry.media_files =
-        require('myconfig.picker').media_files
+        require('myconfig.picker.pickers').media_files
 
     require('mini.pick').registry.hurl_files_picker =
-        require('myconfig.picker').hurl_files_picker
+        require('myconfig.picker.pickers').hurl_files_picker
     require('mini.pick').registry.env_files_picker =
-        require('myconfig.picker').env_files_picker
+        require('myconfig.picker.pickers').env_files_picker
 end
 function M.setup_render_markdown()
     if config.load_markdown_preview_plugins then
@@ -2174,7 +2177,8 @@ function M.setup_nvim_dap()
             console = 'integratedTerminal',
             program = function()
                 require('myconfig.dap').shellslash_hack()
-                local exe = require('myconfig.picker').executable_picker()
+                local exe =
+                    require('myconfig.picker.pickers').executable_picker()
                 exe = vim.fn.fnamemodify(exe, ':p')
                 return exe
             end,
@@ -2189,7 +2193,7 @@ function M.setup_nvim_dap()
             type = 'coreclr',
             name = 'netcoredbg: attach (fuzzy pick process)',
             request = 'attach',
-            processId = require('myconfig.picker').process_picker,
+            processId = require('myconfig.picker.pickers').process_picker,
         },
         --TODO - possibly useful snippet to automatically find the dll
         --https://www.reddit.com/r/csharp/comments/15ktebq/comment/ks2dvb0/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button
