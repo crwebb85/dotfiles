@@ -20,6 +20,16 @@ local H = {}
 ---@field method? MyGrepMethod
 ---@field case_method? MyCaseMethod
 
+---@class MyPickCliLocalOpts
+---@field command? string[]
+---@field postprocess? fun(items:MyPickItemString[]):MyPickItemString[]
+---@field spawn_opts? table
+
+---@class MyPickDefaultMatchOpts
+---@field case_method? MyCaseMethod Default: smartcase
+---@field sync? boolean Whether to match synchronously. Default: `false`.
+---@field preserve_order? boolean Whether to skip sort step. Default: `false`.
+
 ---@class MyShowOpt
 ---@field show_icons? boolean
 ---@field icons? table
@@ -885,16 +895,14 @@ end
 -------------------------------------------------------------------------------
 ---Default match and show
 
----This function was AI generated
----
 ---Override for require('mini.pick').default_match
 ---
 ---Note: use this for any picker that calculates the item list once
 ---(aka don't use for grep_live because that one filters live using ripgrep
 ---rerunning ripgrep on each change to the prompt)
 ---
----Behaves like the default_match except fuzzy match always
----uses smart case matching. The normal default match would only smart match
+---Behaves like the default_match case matching is determinedc by opts.case_method
+---The old default match would only smart match
 ---when
 ---```lua
 ---     vim.o.ignorecase = true
@@ -903,27 +911,32 @@ end
 ---but I don't like those combination of options outside of my pickers so I had
 ---to override this.
 ---
----Note: This is meant to be paired with my H.smart_case_show
----so that capital letters matched by this H.smart_case_match also
+---Note: This is meant to be paired with my H.my_default_show
+---so that capital letters matched by this matcher also
 ---get highlighted in the picker list
 ---
----@param stritems table Array of all stritems.
----@param inds table Array of `stritems` indexes to match. All of them should point
+---@param stritems string[] Array of all stritems.
+---@param inds integer[] Array of `stritems` indexes to match. All of them should point
 ---   at string elements of `stritems`. No check is done for performance reasons.
----@param query table Array of strings.
----@param opts table|nil Options. Possible fields:
----   - <sync> `(boolean)` - Whether to match synchronously. Default: `false`.
----   - <preserve_order> `(boolean)` - Whether to skip sort step. Default: `false`.
+---@param query string[] Array of strings.
+---@param opts? MyPickDefaultMatchOpts
 ---
----@return table|nil Depending on whether computation is synchronous (either `opts.sync`
+---@return integer[]|nil Depending on whether computation is synchronous (either `opts.sync`
 ---   is `true` or there is an active picker):
 ---   - If yes, array of `stritems` indexes matching the `query` (from best to worst).
 ---   - If no, `nil` is returned with |require('mini.pick').set_picker_match_inds()| used later.
-function H.smart_case_match(stritems, inds, query, opts)
+function H.default_match(stritems, inds, query, opts)
     local prompt = table.concat(query)
-    local has_upper = prompt:match('%u') ~= nil
 
-    if has_upper then
+    opts = opts or {}
+    ---@type MyCaseMethod
+    local case_method = opts.case_method or 'smartcase'
+
+    local is_strictcase = case_method == 'strictcase'
+        or case_method == 'smartcase' and prompt:match('%u') ~= nil
+
+    if is_strictcase then
+        ---@type integer[]|nil
         return require('mini.pick').default_match(stritems, inds, query, opts)
     end
 
@@ -937,6 +950,7 @@ function H.smart_case_match(stritems, inds, query, opts)
         lower_query[i] = ch:lower()
     end
 
+    ---@type integer[]|nil
     return require('mini.pick').default_match(
         lower_items,
         inds,
@@ -961,7 +975,7 @@ end
 ---@param items MyPickItem[] Array of items to show.
 ---@param query string[] Array of character strings representing query.
 ---@param opts MyShowOpt|nil Options. Possible fields:
-function H.my_show(buf_id, items, query, opts)
+function H.my_default_show(buf_id, items, query, opts)
     local default_icons = { directory = ' ', file = ' ', none = '  ' }
 
     opts = opts or {}
@@ -1080,17 +1094,6 @@ function H.my_show(buf_id, items, query, opts)
             icon_extmark_opts
         )
     end
-end
-
----@param buf_id number Identifier of target buffer.
----@param items MyPickItem[] Array of items to show.
----@param query string[] Array of character strings representing query.
-function H.my_dynamic_smartcase_show(buf_id, items, query)
-    H.my_show(buf_id, items, query, {
-        show_icons = true,
-        case_method = 'smartcase',
-        match_type = 'dynamic',
-    })
 end
 
 return H

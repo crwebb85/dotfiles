@@ -19,6 +19,177 @@ local function get_default_rg_ignore_globs(cwd)
 end
 
 --- Pick from files
+--- A wrapper around the start picker with my default match and show functions
+--- that allow changing the case matching
+---@param opts? MyPickBuiltinOpts
+---@return MyPickItem?
+M.start = function(opts)
+    opts = opts or {}
+
+    local default_match = nil
+    ---@type nil | fun(buf_id:number, items:MyPickItem[], query:string[])
+    local default_show = nil
+    local default_name = nil
+    local default_mappings = {}
+    if opts.source.match == nil then
+        ---@type MyCaseMethod
+        local case_method = 'smartcase'
+
+        ---@type fun(stritems:string[], inds:integer[], query:string[], opts:table?)
+        default_match = function(stritems, inds, query, match_opts)
+            match_opts = match_opts or {}
+            match_opts.case_method = case_method
+            return H.default_match(stritems, inds, query, match_opts)
+        end
+
+        ---@type fun(buf_id:number, items:MyPickItem[], query:string[])
+        default_show = function(buf_id, items, query)
+            return H.my_default_show(buf_id, items, query, {
+                show_icons = true,
+                case_method = case_method,
+                match_type = 'dynamic',
+            })
+        end
+
+        local init_name = opts.source and opts.source.name or 'Pick'
+        local get_name = function()
+            return string.format('%s (%s)', init_name, case_method)
+        end
+
+        local cm = function()
+            --rotate through available options
+            if case_method == 'ignorecase' then
+                case_method = 'strictcase'
+            elseif case_method == 'strictcase' then
+                case_method = 'smartcase'
+            elseif case_method == 'smartcase' then
+                case_method = 'ignorecase'
+            else
+                case_method = 'smartcase'
+            end
+            require('mini.pick').set_picker_opts({
+                source = { name = get_name() },
+            })
+            require('mini.pick').set_picker_query(
+                require('mini.pick').get_picker_query() or {}
+            )
+        end
+        default_mappings.switch_case_method = { char = '<M-e>', func = cm }
+        default_name = get_name()
+    else
+        --If the specifies a match function we won't add a keymap to change the
+        --case_method and we will just use a default show that assumes the match
+        --uses the dynamic match method and is smartcase
+        ---@type fun(buf_id:number, items:MyPickItem[], query:string[])
+        default_show = function(buf_id, items, query)
+            return H.my_default_show(buf_id, items, query, {
+                show_icons = true,
+                case_method = 'smartcase',
+                match_type = 'dynamic',
+            })
+        end
+    end
+
+    opts = vim.tbl_deep_extend('force', {
+        source = {
+            items = {},
+            match = default_match,
+            show = default_show,
+            name = default_name,
+        },
+        mappings = default_mappings,
+    }, opts)
+    return require('mini.pick').start(opts)
+end
+
+--- Pick from cli
+--- A wrapper around the cli picker with my default match and show functions
+--- that allow changing the case matching
+---@param local_opts MyPickCliLocalOpts
+---@param opts? MyPickBuiltinOpts
+---@return MyPickItem?
+---
+M.cli = function(local_opts, opts)
+    opts = opts or {}
+
+    local default_match = nil
+    ---@type nil | fun(buf_id:number, items:MyPickItem[], query:string[])
+    local default_show = nil
+    local default_name = nil
+    local default_mappings = {}
+    if opts.source.match == nil then
+        ---@type MyCaseMethod
+        local case_method = 'smartcase'
+
+        ---@type fun(stritems:string[], inds:integer[], query:string[], opts:table?)
+        default_match = function(stritems, inds, query, match_opts)
+            match_opts = match_opts or {}
+            match_opts.case_method = case_method
+            return H.default_match(stritems, inds, query, match_opts)
+        end
+
+        ---@type fun(buf_id:number, items:MyPickItem[], query:string[])
+        default_show = function(buf_id, items, query)
+            return H.my_default_show(buf_id, items, query, {
+                show_icons = true,
+                case_method = case_method,
+                match_type = 'dynamic',
+            })
+        end
+
+        local init_name = opts.source and opts.source.name or 'Pick'
+        local get_name = function()
+            return string.format('%s (%s)', init_name, case_method)
+        end
+
+        local cm = function()
+            --rotate through available options
+            if case_method == 'ignorecase' then
+                case_method = 'strictcase'
+            elseif case_method == 'strictcase' then
+                case_method = 'smartcase'
+            elseif case_method == 'smartcase' then
+                case_method = 'ignorecase'
+            else
+                case_method = 'smartcase'
+            end
+            require('mini.pick').set_picker_opts({
+                source = { name = get_name() },
+            })
+            require('mini.pick').set_picker_query(
+                require('mini.pick').get_picker_query() or {}
+            )
+        end
+        default_mappings.switch_case_method = { char = '<M-e>', func = cm }
+        default_name = get_name()
+    else
+        --If the specifies a match function we won't add a keymap to change the
+        --case_method and we will just use a default show that assumes the match
+        --uses the dynamic match method and is smartcase
+        ---@type fun(buf_id:number, items:MyPickItem[], query:string[])
+        default_show = function(buf_id, items, query)
+            return H.my_default_show(buf_id, items, query, {
+                show_icons = true,
+                case_method = 'smartcase',
+                match_type = 'dynamic',
+            })
+        end
+    end
+
+    opts = vim.tbl_deep_extend('force', {
+        source = {
+            items = {},
+            match = default_match,
+            show = default_show,
+            name = default_name,
+        },
+        mappings = default_mappings,
+    }, opts)
+
+    return require('mini.pick').builtin.cli(local_opts, opts)
+end
+
+--- Pick from files
 --- Modified from https://github.com/nvim-mini/mini.pick/blob/fda834789d64858c15e2a875770b3fca17c3d10c/lua/mini/pick.lua#L1331
 ---
 --- Lists all files recursively in all subdirectories. Tries to use one of the
@@ -34,20 +205,26 @@ end
 ---     Default: whichever tool is present, trying in that same order.
 ---@param opts? MyPickBuiltinOpts
 M.files_with_glob = function(local_opts, opts)
+    opts = opts or {}
+
     ---@type MyFindFilesLocalOpts
     local_opts = vim.tbl_deep_extend('force', { tool = nil }, local_opts or {})
     local tool = local_opts.tool or H.files_get_tool()
+
+    if tool == 'fallback' then
+        local cwd = H.full_path(opts.source.cwd or vim.fn.getcwd())
+        opts.source.items = function() H.files_fallback_items(cwd) end
+        return M.start(opts)
+    end
 
     ---@type MyPickBuiltinOpts
     local default_opts = {
         source = {
             name = string.format('Files (%s)', tool),
-            show = H.my_dynamic_smartcase_show,
-            match = H.smart_case_match,
         },
     }
 
-    opts = vim.tbl_deep_extend('force', default_opts, opts or {})
+    opts = vim.tbl_deep_extend('force', default_opts, opts)
 
     local rg_tool_opts = local_opts.rg_tool_opts or {}
 
@@ -70,13 +247,7 @@ M.files_with_glob = function(local_opts, opts)
         ignore_vcs = vim.nonnil(rg_tool_opts.ignore_vcs, false) or false,
     }
 
-    if tool == 'fallback' then
-        local cwd = H.full_path(opts.source.cwd or vim.fn.getcwd())
-        opts.source.items = function() H.files_fallback_items(cwd) end
-        return require('mini.pick').start(opts)
-    end
-
-    return require('mini.pick').builtin.cli({
+    return M.cli({
         command = H.files_get_command(tool, evaluated_rg_tool_opts),
         postprocess = function(items)
             if opts.source.default_items ~= nil then
@@ -207,7 +378,7 @@ M.grep_live = function(local_opts, opts)
 
         if method == 'regex' then match_type = 'regex' end
 
-        return H.my_show(buf_id, items, query, {
+        return H.my_default_show(buf_id, items, query, {
             show_icons = true,
             case_method = case_method,
             match_type = match_type,
@@ -263,13 +434,13 @@ M.grep_live = function(local_opts, opts)
         },
         mappings = mappings,
     })
-    return require('mini.pick').start(opts)
+    return M.start(opts)
 end
 
 -------------------------------------------------------------------------------
 --- Pick files
 function M.files_picker()
-    M.files_with_glob(
+    return M.files_with_glob(
         {
             rg_tool_opts = {
                 globs = get_default_rg_ignore_globs(),
@@ -300,12 +471,10 @@ function M.harpoon_picker()
         table.insert(file_paths, list_item_value)
     end
 
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'Harpoon',
             items = file_paths,
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
         },
     })
 end
@@ -316,12 +485,10 @@ function M.projects_picker()
     -- Fetch the project paths array using your existing utility function
     local project_paths = require('myconfig.utils.path').get_project_paths()
 
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'My Projects',
             items = project_paths,
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
         },
 
         -- mappings = {
@@ -336,12 +503,10 @@ end
 -------------------------------------------------------------------------------
 --- Pick pocs folders
 function M.pocs_picker()
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'My Projects',
             items = require('myconfig.utils.path').get_poc_paths(),
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -357,7 +522,7 @@ end
 
 function M.notes_files_picker()
     local cwd = require('myconfig.utils.path').get_my_notes_dir()
-    M.files_with_glob(
+    return M.files_with_glob(
         {
             rg_tool_opts = {
                 globs = get_default_rg_ignore_globs(cwd),
@@ -394,7 +559,7 @@ end
 
 function M.neovim_config_find_files_picker()
     local cwd = require('myconfig.utils.path').get_nvim_config_dir()
-    M.files_with_glob({
+    return M.files_with_glob({
         rg_tool_opts = {
             globs = get_default_rg_ignore_globs(cwd),
             show_hidden = true,
@@ -424,7 +589,7 @@ end
 
 function M.skeleton_find_files_picker()
     local cwd = require('myconfig.utils.path').get_skeleton_dir()
-    M.files_with_glob({
+    return M.files_with_glob({
         rg_tool_opts = {
             globs = get_default_rg_ignore_globs(cwd),
             show_hidden = true,
@@ -454,7 +619,7 @@ end
 
 function M.neovim_data_find_files()
     local cwd = require('myconfig.utils.path').get_nvim_data_dir()
-    M.files_with_glob({
+    return M.files_with_glob({
         rg_tool_opts = {
             globs = get_default_rg_ignore_globs(cwd),
             show_hidden = true,
@@ -484,7 +649,7 @@ end
 
 function M.neovim_plugin_find_files()
     local cwd = require('myconfig.utils.path').get_nvim_plugins_dir()
-    M.files_with_glob({
+    return M.files_with_glob({
         rg_tool_opts = {
             globs = get_default_rg_ignore_globs(cwd),
             show_hidden = true,
@@ -498,12 +663,10 @@ function M.neovim_plugin_find_files()
 end
 
 function M.neovim_plugin_find_dir()
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'Plugin Directories',
             items = require('myconfig.utils.path').list_nvim_plugin_dirs(),
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
         },
         -- mappings = {
         --     --TODO add a mapping to switch to a find files for the poc at the cursor
@@ -530,7 +693,7 @@ end
 
 function M.neovim_runtime_find_files()
     local cwd = require('myconfig.utils.path').get_vimruntime_dir()
-    M.files_with_glob({
+    return M.files_with_glob({
         rg_tool_opts = {
             globs = get_default_rg_ignore_globs(cwd),
             show_hidden = true,
@@ -644,7 +807,7 @@ local function get_schemas()
 end
 function M.yaml_schema()
     local bufnr = vim.api.nvim_get_current_buf()
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'Schema',
             items = get_schemas(),
@@ -656,8 +819,6 @@ function M.yaml_schema()
                 }
                 set_schema(bufnr, schema)
             end,
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
         },
     })
 end
@@ -764,11 +925,12 @@ function M.luasnip_picker()
         end
     end)
 
-    require('mini.pick').start({
+    return M.start({
         source = {
             name = 'LuaSnip',
             items = items,
             -- Mimics default_search_text for filtering matches
+            -- TODO play around with match functions
             match = function(items_to_match, _, query)
                 local prompt_pattern = vim.pesc(table.concat(query))
                 local matches_indexes = {}
@@ -983,11 +1145,9 @@ function M.media_files()
     local command =
         { 'rg', '--files', '--color=never', '--glob', glob_pattern, '.' }
 
-    require('mini.pick').builtin.cli({ command = command }, {
+    M.cli({ command = command }, {
         source = {
             name = 'Media Files',
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
             -- Replaces the attach_mappings behavior
             choose = function(item)
                 if item and item ~= '' then
@@ -1043,12 +1203,10 @@ function M.process_picker()
             text = string.format('id=%d name=%s', process.pid, process.name),
         })
     end
-    local item = require('mini.pick').start({
+    local item = M.start({
         source = {
             name = 'Pick Process',
             items = items,
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
             choose = function(_) end,
         },
     })
@@ -1077,11 +1235,9 @@ function M.executable_picker()
         '*.dll',
     }
 
-    return require('mini.pick').builtin.cli({ command = command }, {
+    return M.cli({ command = command }, {
         source = {
             name = 'Path to executable/dll',
-            match = H.smart_case_match,
-            show = H.my_dynamic_smartcase_show,
             -- Replaces the attach_mappings behavior
             choose = function(_) end,
         },
