@@ -43,9 +43,10 @@ local function get_lsp_progress_info()
             local value = progress.value
             if type(value) == 'table' and value.kind then
                 if value.kind ~= 'end' then is_done = false end
-                local message = value.message
-                        and (value.title .. ': ' .. value.message)
-                    or value.title
+                --title has been nil before so we need to safely handle it
+                local message = vim.iter({ value.title, value.message })
+                    :filter(function(v) return v ~= nil end)
+                    :join(':')
                 messages[#messages + 1] = message
                 if value.percentage ~= nil and value.percentage > 0 then
                     percentage = math.min(percentage, value.percentage)
