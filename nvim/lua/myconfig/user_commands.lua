@@ -1651,6 +1651,13 @@ vim.api.nvim_create_user_command('Hurl', function(params)
             )
             return
         end
+        if type(hurl_file) ~= 'string' then
+            vim.notify(
+                'Canceling hurl command because selection was not the expected type of string',
+                vim.log.levels.WARN
+            )
+            return
+        end
 
         args.hurl_path = vim.fs.abspath(hurl_file)
     end
@@ -1665,6 +1672,13 @@ vim.api.nvim_create_user_command('Hurl', function(params)
         if env_file == nil then
             vim.notify(
                 'Canceling hurl command because env picker was exited without selection',
+                vim.log.levels.WARN
+            )
+            return
+        end
+        if type(env_file) ~= 'string' then
+            vim.notify(
+                'Canceling hurl command because selection was not the expected type of string',
                 vim.log.levels.WARN
             )
             return
