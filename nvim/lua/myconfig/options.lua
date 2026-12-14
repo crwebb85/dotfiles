@@ -165,6 +165,9 @@ vim.opt.errorformat:append([[%f:\ %tarning\ %m]])
 vim.opt.errorformat:append([[%f:line\ %l]])
 -- vim.opt.errorformat:append([[%f:line\ %l:%c]])
 -- vim.opt.errorformat:append([[Source:\ %f:%m]])
+-- eslint format
+vim.opt.errorformat:append([[%-P%f,%*[ ]%l:%c%*[ ]%t%*[^ ]%*[ ]%m,%-Q,%-G%.%#]])
+
 local is_nerd_font_enabled = require('myconfig.config').nerd_font_enabled
 vim.diagnostic.config({
     float = { border = 'rounded' },
